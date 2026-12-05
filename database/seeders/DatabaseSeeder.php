@@ -18,7 +18,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $email = config('site.admin_emails')[0] ?? 'admin@mybalatonholiday.hu';
+        $email = config('site.admin_emails')[0] ?? 'admin@mybalatonholiday.com';
         $password = env('SEED_ADMIN_PASSWORD');
         $generated = blank($password);
 
