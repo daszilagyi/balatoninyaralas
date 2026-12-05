@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\Page;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,6 +23,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Rövid, stabil típusnevek a polimorf táblákban (url_slugs, revisions).
+        Relation::enforceMorphMap([
+            'page' => Page::class,
+            'user' => User::class,
+        ]);
+
+        // Elrendezések a resources/views/layouts mappából: <x-layouts::site>
+        Blade::anonymousComponentPath(resource_path('views/layouts'), 'layouts');
     }
 }
