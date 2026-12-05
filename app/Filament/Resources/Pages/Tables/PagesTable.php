@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Filament\Resources\Pages\Tables;
+
+use App\Enums\ContentStatus;
+use App\Models\Page;
+use App\Support\Site;
+use Filament\Actions\EditAction;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+class PagesTable
+{
+    public static function configure(Table $table): Table
+    {
+        return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('slugs'))
+            ->defaultSort('updated_at', 'desc')
+            ->columns([
+                TextColumn::make('title_hu')
+                    ->label('Cím')
+                    ->state(fn (Page $record) => $record->adminTitle())
+                    ->searchable(query: fn (Builder $query, string $search) => $query->where(fn (Builder $query) => $query
+                        ->where('title->'.Site::defaultLocale(), 'like', "%{$search}%")
+                        ->orWhere('draft->title->'.Site::defaultLocale(), 'like', "%{$search}%")))
+                    ->weight('medium'),
+                TextColumn::make('status')
+                    ->label('Állapot')
+                    ->badge(),
+                IconColumn::make('has_changes')
+                    ->label('Publikálatlan változás')
+                    ->state(fn (Page $record) => $record->hasUnpublishedChanges())
+                    ->boolean()
+                    ->trueIcon('heroicon-o-pencil-square')
+                    ->trueColor('warning')
+                    ->falseIcon('heroicon-o-check')
+                    ->falseColor('gray'),
+                TextColumn::make('live_locales')
+                    ->label('Élő nyelvek')
+                    ->state(fn (Page $record) => strtoupper(implode(', ', $record->liveLocales())) ?: '–'),
+                IconColumn::make('is_home')
+                    ->label('Főoldal')
+                    ->boolean()
+                    ->trueIcon('heroicon-o-home')
+                    ->falseIcon(''),
+                TextColumn::make('updated_at')
+                    ->label('Módosítva')
+                    ->dateTime('Y. m. d. H:i')
+                    ->sortable(),
+            ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->label('Állapot')
+                    ->options(ContentStatus::class),
+            ])
+            ->recordActions([
+                EditAction::make(),
+            ]);
+    }
+}
