@@ -71,7 +71,7 @@ it('létrehozáskor piszkozat készül', function () {
         ->assertHasNoFormErrors();
 
     $page = Page::sole();
-    expect($page->draft['slug'])->toBe(['hu' => 'kapcsolat', 'en' => 'contact'])
+    expect($page->workingCopy()['slug'])->toBe(['hu' => 'kapcsolat', 'en' => 'contact'])
         ->and($page->liveLocales())->toBe([]);
 
     $this->get('/kapcsolat')->assertNotFound();
