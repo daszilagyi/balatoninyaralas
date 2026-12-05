@@ -19,7 +19,15 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $email = config('site.admin_emails')[0] ?? 'admin@mybalatonholiday.hu';
-        $password = env('SEED_ADMIN_PASSWORD') ?: Str::password(16, symbols: false);
+        $password = env('SEED_ADMIN_PASSWORD');
+        $generated = blank($password);
+
+        // Szerveren a seed kimenete a (nyilvános) Actions-naplóba kerül: ott nem generálunk és nem írunk ki jelszót.
+        if ($generated && ! app()->environment('local', 'testing')) {
+            throw new \RuntimeException('Állítsd be a SEED_ADMIN_PASSWORD-öt a szerver .env-jében a seed előtt (utána töröld).');
+        }
+
+        $password = $generated ? Str::password(16, symbols: false) : $password;
 
         $admin = User::query()->firstOrNew(['email' => $email]);
         $admin->forceFill([
@@ -30,7 +38,9 @@ class DatabaseSeeder extends Seeder
             'email_verified_at' => now(),
         ])->save();
 
-        $this->command?->info("Admin: {$email} / jelszó: {$password}");
+        $this->command?->info($generated
+            ? "Admin: {$email} / jelszó: {$password}"
+            : "Admin: {$email} (jelszó: SEED_ADMIN_PASSWORD)");
 
         if (Page::query()->where('is_home', true)->exists()) {
             return;
