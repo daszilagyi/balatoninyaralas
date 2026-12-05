@@ -71,12 +71,15 @@ trait HasWorkingCopy
     public static function normalizeData(array $data): array
     {
         foreach (static::translatableFields() as $field) {
-            $values = is_array($data[$field] ?? null) ? $data[$field] : [];
+            // A MySQL a JSON-kulcsokat átrendezi: mindig a config nyelvi sorrendjében adjuk vissza.
+            $stored = is_array($data[$field] ?? null) ? $data[$field] : [];
+            $values = [];
             foreach (Site::locales() as $locale) {
-                $value = $values[$locale] ?? null;
+                $value = $stored[$locale] ?? null;
                 $values[$locale] = is_string($value) ? $value : null;
             }
-            $data[$field] = $values;
+            // Nem aktív nyelvek (pl. ideiglenesen kikapcsolt) adatai megmaradnak, a végén.
+            $data[$field] = $values + $stored;
         }
 
         foreach (static::plainFields() as $field) {

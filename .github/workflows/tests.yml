@@ -1,0 +1,106 @@
+name: Tesztek
+
+on:
+  pull_request:
+  push:
+    branches: [main, staging]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite:
+    name: Pest (SQLite) + Pint
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, mbstring, pdo_sqlite, gd, zip, fileinfo
+          coverage: none
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('composer.lock') }}
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Környezet
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Kódstílus (Pint)
+        run: ./vendor/bin/pint --test
+
+      - name: Tesztek
+        run: php artisan test
+
+  database:
+    # A JSON-lekérdezések MySQL-en/MariaDB-n másként viselkednek, mint SQLite-on.
+    name: Pest (${{ matrix.image }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: mysql:8.0
+            connection: mysql
+            health: mysqladmin ping -h 127.0.0.1 -ppassword
+          - image: mariadb:10.6
+            connection: mariadb
+            health: healthcheck.sh --connect --innodb_initialized
+
+    services:
+      database:
+        image: ${{ matrix.image }}
+        env:
+          MYSQL_DATABASE: testing
+          MYSQL_ROOT_PASSWORD: password
+          MARIADB_DATABASE: testing
+          MARIADB_ROOT_PASSWORD: password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="${{ matrix.health }}"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+
+    env:
+      DB_CONNECTION: ${{ matrix.connection }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: testing
+      DB_USERNAME: root
+      DB_PASSWORD: password
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, mbstring, pdo_mysql, gd, zip, fileinfo
+          coverage: none
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('composer.lock') }}
+
+      - run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Környezet
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Tesztek
+        run: php artisan test

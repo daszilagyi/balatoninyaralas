@@ -1,0 +1,151 @@
+name: Telepítés
+
+# staging ág push      → staging (tesztoldal)
+# GitHub Release        → production (éles), a kiadás tagjéről
+# Kézi indítás          → a választott környezet, az aktuális ágról/tagről
+#
+# A szerver adatai GitHub Environment secretekben vannak (staging / production):
+#   SSH_HOST, SSH_PORT, SSH_USER, SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS,
+#   DEPLOY_PATH (pl. /home/felhasznalo/staging), PHP_BIN (pl. /opt/cpanel/ea-php84/root/usr/bin/php)
+# Csak stagingen: BASIC_AUTH_USER, BASIC_AUTH_PASSWORD (jelszavas védelem).
+# Részletek: docs/telepites.md
+
+on:
+  push:
+    branches: [staging]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Környezet
+        type: choice
+        options: [staging, production]
+        default: staging
+      seed:
+        description: Alapadatok betöltése (db:seed – csak első telepítéskor, SEED_ADMIN_PASSWORD kell a szerver .env-jében)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  deploy:
+    needs: tests
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'release' && 'production' || github.event_name == 'push' && 'staging' || inputs.environment }}
+
+    # Egy környezetbe egyszerre csak egy telepítés fut; a futót nem szakítjuk meg.
+    concurrency:
+      group: deploy-${{ github.event_name == 'release' && 'production' || github.event_name == 'push' && 'staging' || inputs.environment }}
+      cancel-in-progress: false
+
+    env:
+      TARGET: ${{ github.event_name == 'release' && 'production' || github.event_name == 'push' && 'staging' || inputs.environment }}
+
+    steps:
+      - name: Élesre csak a main-ről vagy kiadás-tagről
+        if: env.TARGET == 'production'
+        env:
+          RELEASE_TARGET: ${{ github.event.release.target_commitish }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            [ "$RELEASE_TARGET" = "main" ] || { echo "::error::A kiadás nem a main ágról készült ($RELEASE_TARGET)."; exit 1; }
+          elif [ "$GITHUB_REF" != "refs/heads/main" ] && [[ "$GITHUB_REF" != refs/tags/* ]]; then
+            echo "::error::Élesre kézzel csak a main ágról vagy egy tagről lehet telepíteni ($GITHUB_REF)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, mbstring, pdo_mysql, gd, zip, fileinfo
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: PHP-függőségek (fejlesztői csomagok nélkül)
+        run: composer install --no-dev --no-interaction --no-progress --prefer-dist --optimize-autoloader
+
+      - name: Frontend build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Filament assetek
+        run: php artisan filament:assets
+
+      - name: Kiadás neve
+        id: release
+        run: echo "name=$(date -u +%Y%m%d-%H%M%S)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: SSH beállítása
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host deploy-target
+            HostName ${{ secrets.SSH_HOST }}
+            Port ${{ secrets.SSH_PORT }}
+            User ${{ secrets.SSH_USER }}
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+
+      - name: Feltöltés új kiadás-mappába
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          RELEASE: ${{ steps.release.outputs.name }}
+        run: |
+          ssh deploy-target "mkdir -p '$DEPLOY_PATH/releases/$RELEASE'"
+          # A változatlan fájlok az előző kiadásból hardlinkelődnek (gyors, kevés hely).
+          rsync -az --delete \
+            --link-dest="$DEPLOY_PATH/current/" \
+            --exclude-from=.github/deploy-exclude.txt \
+            ./ "deploy-target:$DEPLOY_PATH/releases/$RELEASE/"
+
+      - name: Basic auth fájl (csak staging)
+        if: env.TARGET == 'staging'
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          BASIC_AUTH_USER: ${{ secrets.BASIC_AUTH_USER }}
+          BASIC_AUTH_PASSWORD: ${{ secrets.BASIC_AUTH_PASSWORD }}
+        run: |
+          if [ -z "$BASIC_AUTH_USER" ] || [ -z "$BASIC_AUTH_PASSWORD" ]; then
+            echo "::error::A stagingnek jelszavas védelem kell: BASIC_AUTH_USER és BASIC_AUTH_PASSWORD secret."
+            exit 1
+          fi
+          hash=$(openssl passwd -apr1 "$BASIC_AUTH_PASSWORD")
+          printf '%s:%s\n' "$BASIC_AUTH_USER" "$hash" | ssh deploy-target "mkdir -p '$DEPLOY_PATH/shared' && cat > '$DEPLOY_PATH/shared/.htpasswd' && chmod 644 '$DEPLOY_PATH/shared/.htpasswd'"
+
+      - name: Aktiválás a szerveren
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          PHP_BIN: ${{ secrets.PHP_BIN }}
+          RELEASE: ${{ steps.release.outputs.name }}
+          SEED: ${{ github.event_name == 'workflow_dispatch' && inputs.seed && '1' || '0' }}
+        run: |
+          ssh deploy-target "bash -s" -- "$DEPLOY_PATH" "$RELEASE" "${PHP_BIN:-php}" "$TARGET" "$SEED" < .github/scripts/activate-release.sh
+
+      - name: Ellenőrzés
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          PHP_BIN: ${{ secrets.PHP_BIN }}
+        # Nyilvános repó: a napló bárki számára látható, ezért csak a verziót írjuk ki.
+        run: ssh deploy-target "cd '$DEPLOY_PATH/current' && '${PHP_BIN:-php}' artisan --version"

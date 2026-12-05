@@ -173,8 +173,9 @@ Szabályok: minden hívás naplózva (`mcp_logs`: felhasználó, eszköz, param�
 
 ## Telepítés (tájékoztató, Claude Code nem futtatja)
 
-- Környezetek: `staging.mybalatonholiday.hu` (jelszóval védett, külön adatbázis, noindex) és éles. `staging` ág → tesztoldal, `main` ág → éles.
-- Actions lépései: `composer install --no-dev`, `npm run build`, rsync egy új `releases/<dátum>` mappába, `php artisan migrate --force`, cache-ek újraépítése, `php artisan site:build`, `current` symlink átfordítása (leállás nélkül, visszagörgethető).
+- Környezetek: `staging.mybalatonholiday.hu` (jelszóval védett, külön adatbázis, noindex) és éles. `staging` ág push → tesztoldal; **éles csak GitHub Release közzétételével** (a `main`-ről), vagy kézi indítással a `main`-ről. Részletek és egyszeri beállítás: `docs/telepites.md`.
+- Actions lépései (`.github/workflows/deploy.yml`, előtte a `tests.yml` SQLite + MySQL + MariaDB): `composer install --no-dev`, `npm run build`, `filament:assets`, rsync egy új `releases/<dátum>` mappába, majd `.github/scripts/activate-release.sh`: `shared/.env` + `shared/storage` bekötése, `php artisan migrate --force`, `optimize`, `php artisan site:build`, `current` symlink átfordítása (leállás nélkül, visszagörgethető, az utolsó 5 kiadás marad).
+- A repó nyilvános, így az Actions-napló is: telepítéskor jelszó vagy `.env`-tartalom nem kerülhet a kimenetre.
 - Dokumentumgyökér: `current/public`; `storage/` és `.env` a kiadásokon kívül, közös mappában.
 - Cron (cPanel): `* * * * * php <út>/current/artisan schedule:run`. Az ütemező percenként `queue:work --stop-when-empty --max-time=50`-et futtat `withoutOverlapping()`-gal, naponta törli a lejárt ajánlatkéréseket.
 - Mentés: napi `mysqldump` (14 nap), heti külső mentés.
