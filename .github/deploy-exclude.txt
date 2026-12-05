@@ -1,0 +1,22 @@
+# Ami NEM kerül fel a szerverre (rsync --exclude-from).
+/.git/
+/.github/
+/.claude/
+/.cursor/
+/node_modules/
+/tests/
+/storage/
+/.env
+/.env.*
+/.mcp.json
+/boost.json
+/CLAUDE.md
+/CLAUDE.local.md
+/AGENTS.md
+/phpunit.xml
+/.phpunit.cache/
+/public/static/
+/public/hot
+/public/storage
+/database/*.sqlite*
+/bootstrap/cache/*.php
