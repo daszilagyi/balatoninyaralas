@@ -31,3 +31,4 @@ Thumbs.db
 
 # Helyi, nem kerül a repóba
 CLAUDE.local.md
+/public/static
