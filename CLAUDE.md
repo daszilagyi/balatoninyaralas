@@ -1,8 +1,8 @@
-# CLAUDE.md – mybalatonholiday.hu
+# CLAUDE.md – mybalatonholiday.com
 
 > Claude Code minden indításkor beolvassa. Az első munkamenetben a lap alján lévő **„Első feladat”** részt add ki promptként.
 >
-> Domain: `mybalatonholiday.hu` (ha a végleges domain `balatoninyaralas.hu`, cseréld le mindenhol).
+> Domain: `mybalatonholiday.com` (a cPanel-tárhely fő domainje; a GitHub-repó neve: `balatoninyaralas`).
 > Döntések utoljára frissítve: 2026-12-05.
 
 ## A projekt

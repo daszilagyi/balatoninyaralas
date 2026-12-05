@@ -44,7 +44,15 @@ cat ~/.ssh/balatoninyaralas_deploy.pub
 
 Az utolsó parancs kiírja a publikus kulcsot – egyetlen sor, így kezdődik: `ssh-ed25519 AAAA…`. Ezt másold ki.
 
-### 1/b. Importálás
+### 1/b. Importálás – tarhely.eu (Jailed SSH, nincs „SSH Access” menü)
+
+1. cPanel → *Biztonság* → **Jailed SSH** → bekapcsolás. (Adatok: IP `185.51.188.77`, port `22`, felhasználó `mybalato`.)
+2. cPanel → **File Manager** → *Settings* → **Show Hidden Files (dotfiles)**.
+3. `/home/mybalato` → **+ Folder**: `.ssh` → benne **+ File**: `authorized_keys`.
+4. Az `authorized_keys`-be (*Edit*) egy sorban a publikus kulcs (`ssh-ed25519 AAAA… github-actions-deploy`) → *Save Changes*.
+5. *Change Permissions*: `.ssh` → **700**, `authorized_keys` → **600**.
+
+### 1/b. Importálás – általános cPanel („SSH Access” menüvel)
 
 1. Lépj be a cPanelbe (tarhely.eu ügyfélkapu → a tárhely → *cPanel belépés*).
 2. Keresd meg: **Biztonság / Security → SSH Access** (keresőbe: „SSH”).
@@ -87,10 +95,18 @@ cPanel → **MySQL® Databases**:
 
 ## 3. Domain és dokumentumgyökér
 
-- Ha a domain **kiegészítő (addon) domain**: cPanel → *Domains* → a domain → *Document Root*: `balatoninyaralas/current/public`.
-- Ha ez a tárhely **fő domainje** (a gyökere fixen `public_html`): az első sikeres telepítés után a `public_html`-t (mentés után) egy symlinkre cseréljük: `public_html -> balatoninyaralas/current/public`. Ezt egyeztessük előtte.
-- PHP-verzió: cPanel → *MultiPHP Manager* → a domain: **PHP 8.4**; *Select PHP Version / MultiPHP INI* → `intl` kiterjesztés bekapcsolva.
-- SSL: cPanel → *SSL/TLS Status* → AutoSSL.
+A `mybalatonholiday.com` a tárhely **fő domainje**, a dokumentumgyökere fixen a `public_html`. Ezért az **első sikeres telepítés után** a `public_html` mappát egy symlinkre cseréljük, amely mindig az aktuális kiadásra mutat (a saját gépedről, a telepítő kulccsal):
+
+```bash
+ssh -i ~/.ssh/balatoninyaralas_deploy mybalato@185.51.188.77 \
+  'cd ~ && mv public_html public_html.regi && ln -s balatoninyaralas/current/public public_html && ls -l public_html'
+```
+
+A régi tartalom a `public_html.regi` mappában marad (később törölhető). Visszaállítás: `rm public_html && mv public_html.regi public_html`.
+
+- **PHP-verzió** (CloudLinux): cPanel → **Select PHP Version** → **8.4** → *Extensions* fülön bekapcsolva: `intl`, `pdo_mysql`, `mbstring`, `fileinfo`, `gd`, `zip`. A parancssori `php` is ezt a verziót használja.
+- **SSL:** cPanel → **AutoInstall SSL** / *SSL/TLS Certificates* – a symlink után ellenőrizd, hogy a tanúsítvány érvényes.
+- Kiegészítő (addon) domainnél nem kell symlink: cPanel → *Domains* → *Document Root*: `balatoninyaralas/current/public`.
 
 ## 4. `shared/.env`
 
