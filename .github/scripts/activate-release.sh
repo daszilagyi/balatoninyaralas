@@ -67,7 +67,8 @@ cd "$NEW"
 # esetén a PHP írja meg a mysqldump beállításfájlját (0600), a jelszó így nem kerül
 # parancssorba vagy naplóba. Kimenet: "<kapcsolat> <adatbázis>".
 CNF="$SHARED/backups/.my.cnf"
-read -r DB_CONNECTION DB_NAME < <("$PHP" -r '
+# A CageFS-ben nincs /dev/fd, ezért process substitution (< <(...)) helyett változóba olvasunk.
+DB_INFO="$("$PHP" -r '
     require "vendor/autoload.php";
     $e = Dotenv\Dotenv::createArrayBacked(getcwd(), ".env")->load();
     $conn = $e["DB_CONNECTION"] ?? "";
@@ -81,7 +82,9 @@ read -r DB_CONNECTION DB_NAME < <("$PHP" -r '
         file_put_contents($file, $cnf);
     }
     echo $conn, " ", base64_encode($e["DB_DATABASE"] ?? ""), "\n";
-' "$CNF" | tr -d '\r')
+' "$CNF" | tr -d '\r')" || DB_INFO=""
+DB_CONNECTION="${DB_INFO%% *}"
+DB_NAME="${DB_INFO#* }"
 [ -n "${DB_CONNECTION:-}" ] || { rm -f "$CNF"; fail "a shared/.env nem olvasható, vagy hiányzik a DB_CONNECTION."; }
 DB_NAME="$(printf '%s' "$DB_NAME" | base64 -d)"
 
