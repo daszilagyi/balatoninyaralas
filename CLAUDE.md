@@ -1,41 +1,57 @@
 # CLAUDE.md – mybalatonholiday.com
 
-> Claude Code minden indításkor beolvassa. Az első munkamenetben a lap alján lévő **„Első feladat”** részt add ki promptként.
+> Claude Code minden indításkor beolvassa.
 >
 > Domain: `mybalatonholiday.com` (a cPanel-tárhely fő domainje; a GitHub-repó neve: `balatoninyaralas`).
-> Döntések utoljára frissítve: 2026-12-05.
+> Döntések utoljára frissítve: 2026-12-06 – **irányváltás: a fő cél a Claude-dal készített landingekre épülő keresztértékesítési platform.** A „megerősítésre vár” jelölésű pontok javaslatok, amíg a tulajdonos jóvá nem hagyja őket (lásd „Nyitott kérdések”).
 
 ## A projekt
 
-Többnyelvű Balaton-környéki nyaralási oldal **saját szállásokkal**: szállások szezonális árakkal, programok és Balaton-kalauz, blog, ajánlatkérés. A tartalmat 1–3 nem fejlesztő szerkeszti a `/admin` felületen, a tartalom nagy részét Claude készíti piszkozatként egy saját MCP végponton (`/mcp`) keresztül.
+**Keresztértékesítési platform Balaton-környéki ajánlatokhoz.** A cég tulajdonosa természetes nyelven leírja Claude-nak, milyen kampányoldalt (landinget) szeretne; Claude a saját skilljei és a platform szabályai alapján megtervezi, munkapéldányként feltölti, majd – ha a tulajdonos jóváhagyja – publikálja. A landing szövegblokkokból, feleletválasztós kártyákból, kvízből, lead-űrlapból, ajánlatdobozból és hasonló **előre gyártott, biztonságos blokkokból** áll. A kitöltés adatbázisba kerül, a látogató a megadott e-mail-címére személyre szabott ajánlatot kap (online ajánlatoldal, opcionálisan PDF-ben), az értékesítés pedig értesítést.
+
+Folyamat: **tulajdonos leírja → Claude megtervezi (skill + `szabalyok`) → munkapéldány + előnézeti link → jóváhagyás → publikálás → leadek és ajánlatok → kampány-összesítő.**
 
 Egy Laravel-alkalmazás, három bejárat, egy MySQL-adatbázis és médiatár:
 
-- `/` – látogatói oldal: **előre generált statikus HTML** (lásd „Statikus HTML”)
-- `/admin` – Filament admin (szerepkörök: adminisztrátor, szerkesztő)
-- `/mcp` – Claude-nak szóló MCP szerver, OAuth-hitelesítéssel
+- `/` – látogatói oldal: landingek és általános oldalak, **előre generált statikus HTML**-ként (lásd „Statikus HTML”); a kitöltés egyetlen POST-végponton megy a Laravelhez
+- `/admin` – Filament admin (landingek, leadek, katalógus, beállítások; szerepkörök: adminisztrátor, szerkesztő)
+- `/mcp` – Claude-nak szóló MCP szerver, OAuth-hitelesítéssel – **a platform fő (a tulajdonosnak egyetlen) szerkesztőfelülete**
 
-Célok sorrendben: **gyors (mobilon) > tiszta többnyelvűség > Claude-ból publikálható > egyszerűen karbantartható.**
-Az élesítés **a lehető leghamarabb**, MVP-vel (lásd „Ütemterv”).
+Célok sorrendben: **csak prompttal, technikai tudás nélkül használható > Claude-ból biztonságosan publikálható landing > a lead és az ajánlat megbízhatóan célba ér (GDPR-tisztán) > gyors mobilon > tiszta többnyelvűség > egyszerűen karbantartható.**
+
+### Alapelv: a felhasználó nem informatikus, csak promptol
+
+A tulajdonos (és később a munkatársai) **nem nyúl HTML-hez, CSS-hez, JavaScripthez, PHP-hoz, beállítófájlhoz vagy szerverhez**, és nem is kell értenie hozzájuk. Minden üzleti művelet elvégezhető egy claude.ai-beszélgetésben, magyarul. Ebből következik:
+
+- **Minden, ami tartalom vagy üzleti beállítás, MCP-eszközzel is elérhető**: landing létrehozása, szövegcsere, fordítás, képcsere, arculat, kvízkérdések, ajánlatszabályok, katalógustételek és árak, lead-címzettek, köszönő- és ajánlatlevél szövege, publikálás, archiválás, **visszaállítás korábbi változatra**, kampány-összesítő. Ha valamit csak az adminban vagy kódban lehet megcsinálni, az hiányosság.
+- **Az admin opcionális**: kattintással áttekinthető felület (leadek listája, státuszállítás, képfeltöltés húzással, előnézet), de semmilyen folyamat nem függhet tőle. Szerkesztőmezőben sincs nyers HTML (csak a blokkok űrlapjai).
+- **A hibák emberi nyelven jönnek vissza**: minden validációs hiba magyar, üzleti nyelvű, mezőpontos és javítható („A 3. kvízkérdésnek legalább 2 válaszlehetőség kell”), gépi kóddal együtt, hogy Claude maga javítsa és újramentse – a felhasználónak ne kelljen hibát értelmeznie.
+- **Minden lépés visszafordítható és látható**: mentés mindig munkapéldányba, minden mentés után előnézeti link, publikálás csak kifejezett „mehet/publikáld” után, minden változat visszaállítható egy mondattal („állítsd vissza a tegnapi verziót”). MCP-n nincs végleges törlés.
+- **Jó alapértékek mindenhol**: egy landinghez elég a cél, a célcsoport és az ajánlat; a többit (arculat, sorrend, hozzájárulás-szövegek, levélkeret, noindex, megőrzés) a platform és a skill kitölti. Kötelező technikai döntés a felhasználónál nincs.
+- **Amit a blokkok nem tudnak, abból fejlesztési kérés lesz, nem kerülőút**: Claude ilyenkor nem próbál HTML-lel megoldani semmit, hanem a `fejlesztesi_keres` eszközzel rögzíti az igényt (mit szeretne a tulajdonos, melyik landinghez), a fejlesztő e-mailt kap, és a kérés az adminban követhető. Új blokk vagy widget csak kódban, PR-rel, tesztelve kerül be – utána a `szabalyok` automatikusan kínálja.
+- **Egyszeri technikai beállítás** (domain, SMTP, DNS, sütikezelő, mérőkódok azonosítói, felhasználók felvétele) a fejlesztő dolga; ezek a tulajdonos elől rejtve maradnak.
+- A skill és a `szabalyok` szövegei a felhasználó nyelvén szólnak (landing, kérdés, ajánlat, levél), nem fejlesztői nyelven; Claude a válaszaiban sem használ technikai zsargont (JSON, slug, deploy), hanem azt mondja meg, mi látszik az oldalon.
 
 ## Stack
 
 | Réteg | Választás |
 | --- | --- |
 | Backend | Laravel 13, PHP 8.4 (min. 8.3, `intl` kiterjesztéssel) |
-| Adatbázis | MySQL / MariaDB 10.3+ élesen, SQLite helyben; a CI MySQL-en is futtat |
+| Adatbázis | MySQL / MariaDB 10.3+ élesen, SQLite helyben; a CI MySQL-en és MariaDB-n is futtat |
 | Admin | Filament 5 |
-| Frontend | Blade + Tailwind CSS (Vite), minimális Alpine.js csak ahol kell |
-| Claude-integráció | `laravel/mcp` + `laravel/passport` (OAuth a claude.ai connectorhoz) |
+| Frontend | Blade + Tailwind CSS (Vite). Látogatói JS: **egy kis, saját vanilla JS modul** (`resources/js/landing.js`) csak az interaktív blokkokat tartalmazó landingeken. Az adminban a Filament (Livewire) |
+| Claude-integráció | `laravel/mcp` + `laravel/passport` (OAuth a claude.ai connectorhoz) + a repóban verziózott Claude-skill (`docs/claude-skill/`) |
 | Média | `spatie/laravel-medialibrary` + `filament/spatie-laravel-media-library-plugin` |
+| E-mail | SMTP (cPanel-postafiók), sorban küldve; SPF/DKIM/DMARC a domainen |
+| PDF *(megerősítésre vár)* | `barryvdh/laravel-dompdf` – tiszta PHP, megosztott tárhelyen is fut (nincs Node/Chrome) |
 | Sor / ütemező | `database` queue driver, cronból futtatott `schedule:run` |
 | Tesztek | Pest |
 | Fejlesztői eszköz | `laravel/boost` (csak `--dev`; verzióhelyes dokumentáció Claude Code-nak) |
 | CI/CD | GitHub Actions → tar-csomag SSH-n a tarhely.eu-ra (megosztott tárhely, cPanel; a szerveren nincs rsync) |
 
-Jóváhagyott függőségek indoklása: Passport – a claude.ai egyéni connectorai OAuth-ot várnak, a `laravel/mcp` erre épít; medialibrary – képkonverziók (WebP/AVIF, méretek) és Filament-integráció saját kód helyett.
+Jóváhagyott függőségek indoklása: Passport – a claude.ai egyéni connectorai OAuth-ot várnak, a `laravel/mcp` erre épít; medialibrary – képkonverziók (WebP/AVIF, méretek) és Filament-integráció saját kód helyett. Javasolt: dompdf – PDF-ajánlat megosztott tárhelyen, külső szolgáltatás nélkül.
 
-Tiltott: jQuery, nehéz JS-keretrendszer (React/Vue/Livewire a frontend oldalon), Node.js a szerveren, felesleges Composer/npm csomag. Új függőség csak indoklással, a PR leírásában.
+Tiltott: jQuery, nehéz JS-keretrendszer (React/Vue/Livewire a látogatói oldalon), Node.js a szerveren, harmadik féltől betöltött betűtípus vagy szkript hozzájárulás nélkül (pl. Google Fonts), felesleges Composer/npm csomag. Új függőség csak indoklással, a PR leírásában.
 
 ## Parancsok
 
@@ -57,16 +73,17 @@ php artisan test                   # Pest tesztek – minden változtatás után
 - Szabványos Laravel-struktúra, nincs saját „modules” réteg.
 - Filament: `app/Filament/Resources/<Modell>Resource`.
 - MCP: `app/Mcp/Servers/`, `app/Mcp/Tools/` – egy eszköz egy osztály.
-- Blade: `resources/views/layouts/`, `resources/views/pages/`, `resources/views/components/`.
-- Domain-logika `app/Actions/` osztályokban (`SaveDraft`, `PublishContent`, `ArchiveContent`, `RestoreRevision`, `BuildStaticPages` …), hogy az admin és az MCP **ugyanazt** hívja. Filament és MCP-eszköz közvetlenül nem ír a modellbe.
+- Landing-blokkok: `app/Landing/Blocks/<Típus>Block.php` (séma + validáció + teljesség-ellenőrzés nyelvenként) és `resources/views/landing/blocks/<típus>.blade.php`. Új blokktípus = egy osztály + egy nézet + teszt; a `szabalyok` MCP-eszköz a blokkosztályokból generálja a sémát, így a kettő nem csúszhat el.
+- Blade: `resources/views/layouts/`, `resources/views/pages/`, `resources/views/landing/`, `resources/views/components/`.
+- Domain-logika `app/Actions/` osztályokban (`SaveDraft`, `PublishContent`, `ArchiveContent`, `RestoreRevision`, `BuildStaticPages`, `StoreSubmission`, `SendOffer` …), hogy az admin és az MCP **ugyanazt** hívja. Filament és MCP-eszköz közvetlenül nem ír a modellbe.
 
 ### Többnyelvűség
 
 - Nyelvek: `hu` (alap, előtag nélkül), `en`, `de`; később `pl`. A lista a `config/site.php`-ban él, sehol máshol nincs beégetve.
-- Fordítható mezők JSON oszlopban, nyelvkulccsal: `title->hu`, `title->en`. Az adminban nyelvenkénti fülek, dot notationnel (`title.hu`).
-- **Nincs nyelvi visszaesés a tartalomban**: ha egy tartalom adott nyelven nincs teljesen kitöltve (minden kötelező mező), azon a nyelven 404. Félig magyar német oldal nem létezhet.
+- Fordítható mezők JSON-ban, nyelvkulccsal (`title->hu`); a landing-blokkok szövegei blokkonként `text.{nyelv}.{mező}` alakban (a Pelso Landing sémájával egyezően).
+- **Nincs nyelvi visszaesés**: ha egy tartalom adott nyelven nincs teljesen kitöltve (minden blokk minden kötelező mezője), azon a nyelven 404. Félig magyar német landing nem létezhet. *(Eltérés a Pelso Landingtől, ahol a hiányzó fordítás helyén magyar szöveg jelenik meg.)*
 - **A magyar nyelv kötelező**: magyar változat nélkül tartalom nem publikálható.
-- A felületi szövegek (gombok, menük, felszereltség-nevek) `lang/<nyelv>.json` fájlokban.
+- A felületi szövegek (gombok, hibaüzenetek, hozzájárulás-szövegek) `lang/<nyelv>.json` fájlokban.
 - Időzóna: `Europe/Budapest`.
 
 #### URL-ek és slugok
@@ -75,94 +92,121 @@ php artisan test                   # Pest tesztek – minden változtatás után
 
   | Szekció | hu | en | de |
   | --- | --- | --- | --- |
-  | Szállások | `szallasok` | `accommodation` | `unterkuenfte` |
-  | Programok/kalauz | `programok` | `things-to-do` | `ausfluege` |
-  | Blog | `blog` | `blog` | `blog` |
-  | Ajánlatkérés | `ajanlatkeres` | `enquiry` | `anfrage` |
+  | Landingek / ajánlatok | `ajanlat` | `offer` | `angebot` |
+  | Személyre szabott ajánlat (tokenes) | `ajanlatod` | `your-offer` | `ihr-angebot` |
+  | Szállások *(ha lesz külön oldaluk)* | `szallasok` | `accommodation` | `unterkuenfte` |
 
-  Példa: `/szallasok/napfeny-villa`, `/en/accommodation/sunshine-villa`, `/de/unterkuenfte/villa-sonnenschein`. Az általános oldalak a gyökérben: `/{slug}`, `/en/{slug}`.
-- A slugokat a `url_slugs` tábla tárolja: `locale`, `path` (előtag nélküli teljes út), `sluggable` (morph), `is_current`, egyedi index `(locale, path)`. Az útvonal-feloldás ebből a táblából dolgozik (indexelt, gyors).
-- Slug a címből készül (`Str::slug($cim, '-', $nyelv)`, így a német `ä` → `ae`), a szerkesztő felülírhatja. A `url_slugs` sor **publikáláskor** jön létre.
-- **Slugváltáskor** a régi sor megmarad `is_current = false`-szal, és **301**-gyel átirányít az aktuálisra. Linkek nem törnek el.
-- Foglalt slugok (nem használhatók oldal-slugként): a nyelvkódok, a szekció-előtagok, `admin`, `mcp`, `oauth`, `storage`, `build`, `static`, `livewire`, `filament`, `up`, `sitemap.xml`, `robots.txt`. Validáció az Actionben.
+  Példa: `/ajanlat/nyaralastervezo`, `/en/offer/holiday-planner`. Az általános oldalak a gyökérben: `/{slug}`, `/en/{slug}`.
+- A slugokat a `url_slugs` tábla tárolja: `locale`, `path` (előtag nélküli teljes út), `sluggable` (morph), `is_current`, egyedi index `(locale, path)`. Az útvonal-feloldás ebből a táblából dolgozik.
+- Slug a címből készül (`Str::slug($cim, '-', $nyelv)`), a szerkesztő vagy Claude felülírhatja. A `url_slugs` sor **publikáláskor** jön létre.
+- **Slugváltáskor** a régi sor megmarad `is_current = false`-szal, és **301**-gyel átirányít az aktuálisra – a hirdetésekben kint lévő linkek nem törnek el.
+- Foglalt slugok: a nyelvkódok, a szekció-előtagok, `admin`, `mcp`, `oauth`, `storage`, `build`, `static`, `livewire`, `filament`, `up`, `kuldes`, `sitemap.xml`, `robots.txt`. Validáció az Actionben.
 
 #### Nyelvváltó és hreflang
 
-- A nyelvváltó **mindig minden aktív nyelvet mutat**: ha a tartalom publikált az adott nyelven, a fordítására visz, ha nem, akkor az adott nyelv főoldalára. Az aktuális nyelv `aria-current`.
+- A nyelvváltó **mindig minden aktív nyelvet mutat**: ha a tartalom publikált az adott nyelven, a fordítására visz, ha nem, akkor az adott nyelv főoldalára. Az aktuális nyelv `aria-current`. Landingen a nyelvváltó elrejthető (`settings.language_switcher`).
 - `hreflang` alternate link **csak a ténylegesen publikált fordításokra**; `x-default` → a magyar változat. `<html lang>` minden oldalon. Nincs IP- vagy böngészőnyelv-alapú átirányítás.
 
-### Tartalom, piszkozat, verziók
+### Landingek (fő modul)
 
-- Szerkesztés **Filament RichEditorral** (HTML). Mentéskor a HTML engedélylistás tisztításon megy át (`symfony/html-sanitizer`, a Filament már hozza): csak címsorok (h2–h4), bekezdés, lista, link, félkövér/dőlt, idézet. Az MCP-ről érkező HTML ugyanezen megy át. A RichEditorban kép-feltöltés nincs; képek a médiatárból, külön mezőkben (hero, galéria), hogy mindig legyen `srcset`.
-- Állapot (`status` enum): `draft` (még sosem volt publikálva), `published`, `archived`.
-- **Élő változat + munkapéldány**: az élő mezők a tábla oszlopaiban vannak, a szerkesztés alatt álló változat a `draft` JSON oszlopban. Mentés (admin vagy MCP) **csak a `draft`-ot írja**, az élő oldal változatlan marad. Publikálás: `draft` → élő oszlopok, `draft = null`, `url_slugs` frissül, statikus HTML újragenerálódik.
-- **Publikálás egyben**: egy publikálás minden kitöltött nyelvet élesít. A nem teljes nyelvek nem kerülnek ki (azokon 404).
-- Verziótörténet: polimorf `revisions` tábla (`revisionable`, `data` pillanatkép, `event`: saved/published/archived/restored, `actor_type`: user/mcp, `actor_id`, `created_at`). Bármely verzió visszatölthető a `draft`-ba.
-- Törlés: az adminban csak adminisztrátor törölhet; MCP-n keresztül **nincs törlés, csak archiválás**.
-- Modulok:
-  - **Oldalak**: cím, slug, hero kép, törzs (RichEditor), meta leírás, `is_home`.
-  - **Szállások** (saját): név, slug, rövid leírás, törzs, férőhely, hálószobák, fürdők, alapterület, felszereltség (listából), cím, település, koordináta, távolság a parttól, hero kép + galéria, NTAK regisztrációs szám, bejelentkezés/kijelentkezés ideje, házirend. **Szezonális árak** külön táblában: `accommodation_id`, `name` (json), `starts_on`, `ends_on`, `price_per_night_huf`, `price_per_night_eur`, `min_nights`. Magyar oldalon HUF, en/de oldalon EUR; mindkét árat kézzel adja meg a szerkesztő (nincs árfolyam-API). Strukturált adat: `VacationRental`/`LodgingBusiness`.
-  - **Programok/kalauz**, **Blog**: cím, slug, hero kép, törzs, meta, (blog) megjelenés dátuma.
-  - **Ajánlatkérés** *(javaslat, megerősítésre vár)*: név, e-mail, telefon, szállás, érkezés–távozás, fő, üzenet, adatkezelési hozzájárulás. Adatbázisba ment + e-mail a beállításokban megadott címre; 12 hónap után automatikusan törlődik. Honeypot + rate limit + `Origin` ellenőrzés (a CSRF-token statikus oldalon nem használható, ezért ez az útvonal kivétel a CSRF alól).
-  - **Média**: központi `Image` modell (egy fájl / rekord, medialibrary), nyelvenkénti `alt` JSON-ban, konverziók 480/768/1200/1920 px WebP, plusz AVIF ha a szerver GD/Imagick támogatja (futáskor ellenőrizve). Konverzió sorban (cron).
-  - **SEO**: meta cím/leírás, OG kép nyelvenként, `sitemap.xml` hreflanggal, strukturált adat.
-  - **Beállítások**: menük, lábléc, kapcsolat, ajánlatkérés címzettje, IFA-szöveg.
+- **Strukturált, nem nyers HTML.** Claude JSON-t ad (`schema` verzió, `slug`, `title`, `languages`, `theme`, `seo`, `settings`, `blocks[]`), a platform validálja és a saját Blade-blokkjaival rendereli. Nyers HTML, `<script>`, `style`, `on…=` attribútum, iframe, külső kép- vagy betű-URL **nem** fogadható el. Indok: a landing ugyanazon a domainen fut, mint az admin (egy beinjektált szkript az admin munkamenetét is elérné), a leadek személyes adatok, és csak így garantálható a sebesség, az akadálymentesség és a többnyelvűség.
+- A Pelso Landing (`pelsocamping.hu`) bevált sémájából indulunk (`hero`, `benefits`, `text`, `offer`, `gallery`, `faq`, `signup`, `cta_booking`), kibővítve:
+
+  | Blokk | Tartalom |
+  | --- | --- |
+  | `hero` | cím, alcím, gomb (cél: `quiz` / `form` / külső foglalási URL az engedélylistáról), kép; opcionálisan a kvíz első kérdése a heróban |
+  | `text`, `benefits`, `faq`, `gallery`, `facts` | szöveg, előnykártyák ikonnal, GYIK, galéria, rövid tényfelsorolás |
+  | `audience` | „Nektek szól, ha… / Nem nektek szól, ha…” két lista |
+  | `choice_cards` | feleletválasztós kártyák (egy vagy több választás, max. N), önállóan vagy kvízlépésként |
+  | `quiz` | lépések (`question`, `help`, `options[]{key, label, sub}`, `multi`), folyamatjelző; a válaszokat a `form` küldi el |
+  | `form` | lead-űrlap: mezők engedélylistából (keresztnév, e-mail, telefon, létszám, dátum, megjegyzés…), kötelező adatkezelési hozzájárulás, külön marketing-hozzájárulás, visszahívás-kérés; előnézet a várható eredményről |
+  | `result` | az eredmény/ajánlat megjelenítése a kitöltés után (a szabálymotor kimenete) |
+  | `offer` | ajánlatdoboz: címke, tételek, érvényesség, gombok (foglalás, visszahívás) |
+  | `cta` | záró felhívás |
+  | `widget` | fejlesztő által megírt, kódban felvett interaktív modul (pl. `nyaralastervezo`), amelyet Claude csak **konfigurál** (adatok, szövegek), kódot nem ír bele |
+
+- **Szabálymotor** (`settings.rules`): a válaszokból szegmens (`segment`), pontszám (`score`) és eredmény (`result_key` → ajánlatváltozat, ajánlott katalógustétel) számolódik. Deklaratív szabályok (`ha válasz X ∈ {…} és Y = … → eredmény / +pont`), **a szerveren kiértékelve** – a böngésző csak megjeleníti, nem dönt. Ugyanaz a kód számol a JS-előnézetben és a szerveren (a JSON-szabályok közösek).
+- **Arculat**: `theme.preset` (néhány előre hangolt, mobilon és sötét módban is ellenőrzött paletta) + `theme.accent` (#RRGGBB, csak ha a kontraszt ≥ 4,5:1) + `theme.brand` (logó a médiatárból, márkanév). Betűtípus csak a saját tárhelyes készletből (max. 2 család). Szabad CSS nincs.
+- **Előnézet**: minden mentés után aláírt, lejáró előnézeti URL (`/elonezet/{token}`, noindex, a kitöltés tesztmódban fut – nem küld e-mailt, `is_test` jelölést kap).
+- Landing-beállítások (`settings`): lead-címzett(ek), ajánlat-sablon, márka/adatkezelő, `noindex` (kampányoldalnál alapból `true`), érvényesség (`valid_from`/`valid_until`, lejárat után „lejárt” oldal 404 helyett), analitika be/ki.
+- Állapot és verziók: mint minden tartalomnál (munkapéldány, publikálás egyben, `revisions`, MCP-n nincs törlés).
+
+### Leadek és ajánlat
+
+- `landing_submissions`: `landing_id`, `landing_revision_id` (melyik változat volt élő), `locale`, `answers` (JSON, a kvízkulcsokkal), kapcsolattartási adatok (`name`, `email`, `phone` – titkosított cast), `consents` (adatkezelés időpontja + a szöveg verziója; marketing külön), `callback_requested`, `utm` (source/medium/campaign/content), `segment`, `score`, `result_key`, `status` (`new`, `callback`, `offer_sent`, `won`, `lost`), `offer_token`, `offer_sent_at`, `is_test`, `created_at`. Nincs IP-cím tárolás (a rate limit memóriában/cache-ben számol).
+- Beküldés: `POST /kuldes/{landing}` JSON-nal a statikus oldalról. Honeypot + rate limit + `Origin`-ellenőrzés (a CSRF-token statikus oldalon nem használható, ez az útvonal kivétel a CSRF alól). A válaszokat a szerver a landing **aktuális élő** kvízdefiníciója szerint validálja (ismeretlen kulcs → elutasítás).
+- Utána sorban: köszönő/ajánló e-mail a látogatónak, értesítő e-mail a lead-címzettnek (a lead adatai az adminban, az e-mailben csak link + összefoglaló).
+- **Ajánlat**: a `result_key`-hez tartozó ajánlatváltozat (szövegek + katalógustételek + feltételek) → **személyre szabott online ajánlatoldal** (`/ajanlatod/{token}`, noindex, nem statikus, nem kitalálható token, lejár) – ez az elsődleges, mert mobilon olvasható és mérhető. **PDF** *(megerősítésre vár)*: ugyanebből a nézetből dompdf-fel, az e-mail mellékleteként.
+- **Katalógus** (`catalog_items`): amit keresztértékesítünk – saját szállás, partnerszállás, csomag, program, szolgáltatás. Név, típus, leírás, képek, ár (HUF/EUR, opcionálisan szezonális sávokkal), foglalási/ajánlatkérő URL, partner (ha nem saját). A landing szabályai ezekre hivatkoznak; a szállások részletes modellje (férőhely, NTAK, szezonális árak) a katalógus egyik típusa.
+- Megőrzés: a lead 12 hónap után automatikusan törlődik (naponta, ütemezve); a marketing-hozzájárulás visszavonható (leiratkozó link minden levélben). Export (CSV) csak adminisztrátornak.
+- **MCP-n keresztül személyes adat nem jön ki**: Claude csak összesítést lát (kitöltések száma, konverzió, szegmensek, válaszeloszlás), egyes leadet nem.
 
 ### Statikus HTML
 
-- A látogatói oldalak publikáláskor **fájlba generálódnak**: `public/static/<nyelv-előtag>/<út>/index.html`. A `public/.htaccess` először ezt szolgálja ki, ha létezik; ha nem, a kérés a Laravelhez megy (404, 301, ajánlatkérés POST).
-- Publikáláskor az érintett tartalom saját oldalai **azonnal** (szinkron) újragenerálódnak; a listák, a főoldal, a menü és a `sitemap.xml` **sorban** (cron, ≤ 1 perc). Beállítás/menü módosítása teljes újragenerálást indít (`BuildStaticPages`, `ShouldBeUnique`).
-- Telepítéskor az Actions `php artisan site:build`-et futtat (a `static/` mappa kiadásonként újraépül).
-- Statikus oldalon nincs session, CSRF-token, személyre szabott tartalom.
+- A publikált landingek és oldalak **fájlba generálódnak**: `public/static/<nyelv-előtag>/<út>/index.html`. A `public/.htaccess` először ezt szolgálja ki, ha létezik; ha nem, a kérés a Laravelhez megy (404, 301, előnézet, ajánlatoldal, beküldés).
+- Publikáláskor az érintett tartalom oldalai **azonnal** (szinkron) újragenerálódnak; listák, menü, `sitemap.xml` **sorban** (cron, ≤ 1 perc).
+- Telepítéskor az Actions `php artisan site:build`-et futtat.
+- Statikus oldalon nincs session, CSRF-token, személyre szabott tartalom. A kvíz állapota a böngészőben él (opcionálisan `sessionStorage`), személyes adat csak a beküldéskor hagyja el.
 
 ### Sebesség és mobil
 
 Célok mobilon: LCP < 2,0 s, INP < 200 ms, CLS < 0,05, első betöltés < 500 KB, PageSpeed mobil 90+.
 
-- Mobile-first: minden sablon először 375 px-re készül; nincs vízszintes görgetés.
+- Mobile-first: minden blokk először 375 px-re készül; nincs vízszintes görgetés; világos és sötét mód.
 - Képek: `srcset`, AVIF/WebP, `loading="lazy"` (a hero kivétel, az előtöltve), mindig `width`/`height`.
-- Betűtípus saját tárhelyről, max. 2 vágat, `font-display: swap`.
-- CSS < 30 KB; JS csak ahol tényleg kell.
-- Harmadik fél szkriptje (analitika, térkép, chat) csak hozzájárulás vagy kattintás után töltődik.
-- Érintési célterület ≥ 44 px, alapbetű 16 px, WCAG AA kontraszt, billentyűzettel bejárható menü.
+- Betűtípus saját tárhelyről, max. 2 család, `font-display: swap`.
+- CSS < 30 KB; `landing.js` < 15 KB (gzip), csak interaktív blokk esetén töltődik be.
+- Harmadik fél szkriptje (GA4, Meta Pixel, chat) csak hozzájárulás után töltődik; az eseményeket (`quiz_started`, `quiz_completed`, `lead`, `offer_click`, `callback_request`) a `landing.js` a `dataLayer`-be teszi.
+- Érintési célterület ≥ 44 px, alapbetű 16 px, WCAG AA kontraszt, billentyűzettel bejárható kvíz, `aria-live` a lépésváltásnál, `prefers-reduced-motion`.
 
 ### Indexelés
 
-- `config/site.php` → `indexable` (env `SITE_INDEXABLE`, alapból `false`). Amíg `false`: `<meta name="robots" content="noindex, nofollow">` és `robots.txt`: `Disallow: /`.
-- Élesítés előtt az éles oldal `SITE_INDEXABLE=false`, és opcionálisan jelszóval védett (GitHub secret: `BASIC_AUTH_USER` + `BASIC_AUTH_PASSWORD`).
+- `config/site.php` → `indexable` (env `SITE_INDEXABLE`, alapból `false`) – globális kapcsoló. Amíg `false`: minden oldal `noindex, nofollow`, `robots.txt`: `Disallow: /`.
+- Ha `true`: landingenként a `noindex` beállítás dönt (kampányoldal alapból noindex); a `robots.txt` dinamikus, a `sitemap.xml` csak indexelhető oldalakat tartalmaz.
+- Jelszóvédelem opcionális (GitHub secret: `BASIC_AUTH_USER` + `BASIC_AUTH_PASSWORD`); a `/mcp`, `/oauth` és `/kuldes` utak kivételt kapnak alóla.
 
 ### Felhasználók és jogosultság
 
 - Belépés: csak az `ADMIN_EMAILS` (env) listában szereplő e-mail léphet be (`FilamentUser::canAccessPanel`) – ez a kemény kapu.
 - Szerepkör: `users.role` enum (`admin`, `editor`), külső csomag nélkül.
-  - `editor`: tartalmat szerkeszt, **publikál**, archivál, médiát kezel.
-  - `admin`: ugyanez + felhasználók, beállítások, törlés, MCP-publikálási jog kiosztása.
-- `users.mcp_can_publish` (bool): az adott felhasználó nevében kapcsolódó Claude használhatja-e a `publikalas` eszközt.
+  - `editor`: landingeket és oldalakat szerkeszt, **publikál**, archivál, médiát kezel, leadeket lát és státuszt állít.
+  - `admin`: ugyanez + felhasználók, beállítások, katalógus, törlés, lead-export, MCP-publikálási jog kiosztása.
+- `users.mcp_can_publish` (bool): az adott felhasználó nevében kapcsolódó Claude használhatja-e a `publikalas` eszközt. *(Javaslat: a tulajdonosnál `true` – ő a jóváhagyó, a chatben mondott „mehet” a jóváhagyás.)*
 
 ### MCP végpont (`/mcp`)
 
-- Hitelesítés: **OAuth 2.1** (Passport, a `laravel/mcp` OAuth-útvonalaival). A connector hozzáadásakor a felhasználó a saját admin-fiókjával jelentkezik be és hagyja jóvá; a token az ő nevében dolgozik. Helyi teszthez Passport personal access token.
+- Hitelesítés: **OAuth 2.1** (Passport, a `laravel/mcp` OAuth-útvonalaival). A connector hozzáadásakor a felhasználó a saját admin-fiókjával jelentkezik be; a token az ő nevében dolgozik. Helyi teszthez Passport personal access token.
 - A pontos `laravel/mcp`/Passport API-t implementáláskor a Boost dokumentációkeresőjével ellenőrizd, ne emlékezetből.
 
 Eszközök (magyar nevek, a Pelso Landing connector mintájára):
 
 | Eszköz | Feladat |
 | --- | --- |
-| `szabalyok` | Tartalomtípusok, mezők, engedélyezett HTML, hosszkorlátok, hangnem – Claude mentés előtt olvassa |
-| `tartalom_lista` | Tartalmak listája típussal, nyelvekkel és állapottal |
+| `szabalyok` | A teljes landing-séma (blokkok, mezők, hosszkorlátok, szabálymotor, paletták, betűk, katalógustípusok), a hangnem és a tiltások – **a blokkosztályokból generálva**; Claude mentés előtt mindig olvassa |
+| `tartalom_lista` | Landingek és oldalak listája típussal, nyelvekkel, állapottal, élő URL-lel |
 | `tartalom_lekeres` | Egy tartalom minden nyelven (élő + munkapéldány) |
-| `tartalom_mentes` | Létrehozás/módosítás, **mindig a munkapéldányba** (`draft`) |
+| `tartalom_mentes` | Létrehozás/módosítás, **mindig a munkapéldányba**; validációs hibáknál mezőpontos, javítható hibalista; válaszban az előnézeti URL |
 | `forditas_mentes` | Egy nyelv mentése meglévő tartalom munkapéldányába |
-| `kep_feltoltes`, `kepek_listaja` | Médiatár, nyelvenkénti alt szöveggel |
-| `publikalas` | Csak ha a felhasználónál `mcp_can_publish = true` |
+| `kep_feltoltes`, `kepek_listaja` | Médiatár, nyelvenkénti alt szöveggel; feltöltés a chatbe csatolt képből vagy nyilvános URL-ből (ha a claude.ai a csatolmányt nem tudja átadni, Claude az admin húzd-és-ejtsd feltöltőjére irányít, és a kép ott azonnal kiválasztható) |
+| `katalogus_lista`, `katalogus_mentes` | A keresztértékesíthető tételek (típus, név, leírás, kép, ár, érvényesség) – a szabályok ezekre hivatkoznak; módosítás munkapéldányba, mint a landingeknél |
+| `verziok_lista`, `visszaallitas` | Egy tartalom korábbi változatai emberi leírással („tegnap 14:20, Claude: kvízkérdés átírva”); bármelyik visszatölthető a munkapéldányba |
+| `archivalas` | Landing levétele az oldalról (visszahozható) – törlés nincs |
+| `publikalas` | Csak ha a felhasználónál `mcp_can_publish = true`; a válaszban az élő link |
+| `kampany_osszesito` | Landingenként: megtekintés (ha van mérés), kitöltés, konverzió, szegmens- és válaszeloszlás, státuszok – **személyes adat nélkül** |
+| `fejlesztesi_keres` | Amit a meglévő blokkok nem tudnak: az igény rögzítése a fejlesztőnek (e-mail + admin-lista), a felhasználó visszajelzést kap a státuszáról |
 
 Szabályok: minden hívás naplózva (`mcp_logs`: felhasználó, eszköz, paraméterek összefoglalója, eredmény, idő); MCP-n keresztül nincs törlés, csak archiválás; minden módosítás verzióként visszavonható.
+
+**Claude-skill** (`docs/claude-skill/landing-keszito/SKILL.md`, a repóban verziózva, a tulajdonos claude.ai-fiókjába telepítve – a telepítést a fejlesztő végzi): hogyan kérdezzen vissza üzleti nyelven (cél, célcsoport, ajánlat, határidő, nyelvek – legfeljebb néhány kérdés, a többi alapérték), hogyan építse fel a landinget (fájdalompont → ígéret → kvíz → lead → ajánlat), hangnem, tiltott állítások, ellenőrzőlista publikálás előtt, és hogyan számoljon be emberi nyelven (mi változott, előnézeti link, mi a következő lépés). A skill a sémát nem másolja – a `szabalyok` eszköz az egyetlen forrás.
+
+**Használati útmutató a tulajdonosnak** (`docs/hasznalati-utmutato.md`, a 4. lépésben): egy oldal, technikai szavak nélkül – a connector egyszeri hozzáadása, mintapromptok („Készíts egy tavaszi előfoglalási landinget családoknak kvízzel”, „Cseréld le a 2. kérdést”, „Hány kitöltés jött a héten?”, „Állítsd vissza a tegnapi változatot”), és mit tegyen, ha valami nem úgy működik.
 
 ### Tesztelés és minőség
 
 - **Minden új funkcióhoz Pest teszt.** Commit előtt `php artisan test` és `./vendor/bin/pint` zöld.
-- Kötelezően tesztelendő: nyelvi útvonalak és 404 hiányzó fordításnál, 301 régi slugra, foglalt slugok, hreflang és nyelvváltó, piszkozat nem látszik élőben, publikálás után statikus fájl készül, admin-jogosultság és szerepkörök, MCP-eszközök (jogosultság + munkapéldány + napló).
-- A CI a teszteket SQLite-on **és** MySQL-en is futtatja (JSON-lekérdezések eltérnek).
+- Kötelezően tesztelendő: nyelvi útvonalak és 404 hiányzó fordításnál, 301 régi slugra, foglalt slugok, hreflang és nyelvváltó, piszkozat nem látszik élőben, publikálás után statikus fájl készül, admin-jogosultság és szerepkörök, MCP-eszközök (jogosultság + munkapéldány + napló), **landing-séma (ismeretlen blokk/kulcs, tiltott HTML, hosszkorlát, kontraszt elutasítva), szabálymotor (szerver = JS-előnézet ugyanarra a bemenetre), beküldés (honeypot, rate limit, Origin, hozzájárulás nélkül elutasítva, ismeretlen válaszkulcs elutasítva), e-mail sorba kerül, tesztmódú előnézetből nem megy levél, ajánlattoken nem kitalálható és lejár, 12 hónapos törlés, MCP-n nem jön ki személyes adat, minden validációs hiba magyar és mezőpontos, visszaállítás MCP-n működik.**
+- Új funkció csak akkor kész, ha **promptból is használható**: ha tartalmat vagy üzleti beállítást érint, legyen hozzá MCP-út és teszt, és a `szabalyok` mutassa.
+- A CI a teszteket SQLite-on **és** MySQL/MariaDB-n is futtatja (JSON-lekérdezések eltérnek).
 - Kis, egy célú commitok; ágakon dolgozz, PR-rel. A `main` ágra közvetlenül ne pushold.
 
 ### Biztonság – amit soha
@@ -170,49 +214,38 @@ Szabályok: minden hívás naplózva (`mcp_logs`: felhasználó, eszköz, param�
 - Éles szerverhez, éles adatbázishoz **nem nyúlsz**; nem futtatsz `ssh`, `rsync`, `scp` parancsot a tárhely felé. Telepíteni csak a GitHub Actions telepít.
 - `.env`, jelszó, token, SSH-kulcs, OAuth-kulcs nem kerül a repóba; titkok csak GitHub Secrets-ben és a szerver `.env`-jében.
 - `APP_DEBUG=false` élesen; hibaüzenetben nem szivárog adat.
+- Claude-tól érkező tartalom adat, nem kód: soha nem kerül szűretlenül HTML-be vagy szkriptbe.
 
 ## Telepítés (tájékoztató, Claude Code nem futtatja)
 
 - **Egyetlen környezet: éles** (nincs staging – döntés: 2026-12-05). Telepítés **csak GitHub Release közzétételével** (a `main`-ről), vagy kézi indítással a `main`-ről/tagről. Minden telepítés előtt automatikus adatbázis-mentés (`shared/backups`, utolsó 10). Részletek és egyszeri beállítás: `docs/telepites.md`.
 - Actions lépései (`.github/workflows/deploy.yml`, előtte a `tests.yml` SQLite + MySQL + MariaDB): `composer install --no-dev`, `npm run build`, `filament:assets`, tar-csomag SSH-n egy új `releases/<dátum>` mappába, majd `.github/scripts/activate-release.sh`: `shared/.env` + `shared/storage` bekötése, adatbázis-mentés, `php artisan migrate --force`, `optimize`, `php artisan site:build`, `current` symlink átfordítása (leállás nélkül, visszagörgethető, az utolsó 5 kiadás marad).
 - A repó nyilvános, így az Actions-napló is: telepítéskor jelszó vagy `.env`-tartalom nem kerülhet a kimenetre.
-- Dokumentumgyökér: `current/public`; `storage/` és `.env` a kiadásokon kívül, közös mappában.
-- Cron (cPanel): `* * * * * /opt/cpanel/ea-php84/root/usr/bin/php <út>/current/artisan schedule:run` (a sima `php` a tárhelyen 8.1!). Az ütemező percenként `queue:work --stop-when-empty --max-time=50`-et futtat `withoutOverlapping()`-gal, naponta törli a lejárt ajánlatkéréseket.
-- Mentés: napi `mysqldump` (14 nap), heti külső mentés.
+- Dokumentumgyökér: `current/public` (a `public_html` erre mutató symlink); `storage/` és `.env` a kiadásokon kívül, közös mappában.
+- Cron (cPanel): `* * * * * /opt/cpanel/ea-php84/root/usr/bin/php <út>/current/artisan schedule:run` (a sima `php` a tárhelyen 8.1!). Az ütemező percenként `queue:work --stop-when-empty --max-time=50`-et futtat `withoutOverlapping()`-gal (e-mailek, PDF, képkonverzió, statikus újragenerálás), naponta törli a lejárt leadeket és ajánlattokeneket.
+- Mentés: napi adatbázis-mentés (14 nap) és heti külső mentés – **még beállítandó**.
 
-## Ütemterv – MVP-vel minél előbb élesíteni
+## Ütemterv – a landing-folyamat minél előbb éljen
 
-1. **Alapok**: Laravel + Filament, oldalak (hu, en), `url_slugs`, munkapéldány + verziók, szerepkörök, statikus HTML-generálás
-2. **CI/CD** (staging nélkül, közvetlenül élesre, élesítésig noindex + opcionális jelszó)
-3. **Szállások + szezonális árak, média, ajánlatkérés**
-4. **MCP alap**: `szabalyok`, `tartalom_lista`, `tartalom_lekeres`, `tartalom_mentes`, `forditas_mentes`, `kep_feltoltes`, `kepek_listaja` – a tartalomfeltöltés ezzel gyorsul
-5. **Design** (jóváhagyott minták alapján), teljesítményhangolás, SEO, jogi oldalak, tartalomfeltöltés
-6. **ÉLESÍTÉS (MVP)**: hu + en (+ de, ha a fordítás kész), indexelés bekapcsolása
-7. Élesítés után: blog, programok/kalauz, `publikalas` MCP-eszköz, `de`/`pl` bővítés
+1. ✅ **Alapok**: Laravel + Filament, oldalak (hu, en), `url_slugs`, munkapéldány + verziók, szerepkörök, statikus HTML-generálás
+2. ✅ **CI/CD és éles környezet**: tarhely.eu, tar-feltöltés, mentés telepítés előtt, admin belépés működik (2026-12-06)
+3. **Landing MVP (kézzel, az adminból)**: `landings` modell a meglévő munkapéldány/verzió/slug mechanizmusra; blokkosztályok + Blade-blokkok (`hero`, `text`, `benefits`, `audience`, `faq`, `choice_cards`, `quiz`, `form`, `result`, `offer`, `cta`); `landing.js`; arculat-presetek és saját betűk; statikus generálás; `POST /kuldes`; `landing_submissions` + Filament lead-lista státusszal; köszönő + értesítő e-mail (SMTP); hozzájárulás-szövegek; 12 hónapos törlés. Média (medialibrary, `Image`) a hero- és galériaképekhez.
+4. **Claude-folyamat**: MCP (OAuth, `szabalyok` a blokkosztályokból, `tartalom_*`, `kep_*`, `verziok_lista`/`visszaallitas`, `archivalas`, `publikalas`, `fejlesztesi_keres`, `mcp_logs`), emberi nyelvű hibaüzenetek, előnézeti URL, a `landing-keszito` skill és a használati útmutató; próba: a mellékelt Pelso-nyaralástervező újraépítése blokkokból, **a tulajdonossal együtt, csak promptokkal** (elfogadási feltétel: közben senkinek nem kell kódhoz vagy adminhoz nyúlnia). **Ettől kezdve a tulajdonos maga készít landingeket → ez a platform MVP-je.**
+5. **Ajánlat-motor**: szabálymotor (szegmens, pont, eredmény), katalógus (`catalog_items`, a szállások is), személyre szabott ajánlatoldal tokennel, PDF-melléklet, lead-pontszám, `kampany_osszesito`, CSV-export.
+6. **Mérés és finomítás**: hozzájárulás-kezelő, GA4/Meta Pixel események, UTM-riport az adminban; első `widget` (pl. `nyaralastervezo`), ha a kampányok igénylik; A/B változatok.
+7. **Később**: általános oldalak designja, SEO, sitemap, jogi oldalak; `de`/`pl`; blog/programok, ha a keresztértékesítés indokolja; CRM- vagy foglalásirendszer-integráció.
 
----
+## Nyitott kérdések (a tulajdonos dönt)
 
-## Első feladat – add ki promptként
+1. **Mit és kinek értékesítünk keresztbe?** Saját szállások, Pelso Camping, partnerek szolgáltatásai? Márkánként külön arculat és külön **adatkezelő** kell a landingen (a lead jogi gazdája)?
+2. **A pelsocamping.hu Pelso Landing connectorral** mi a viszony: ez a platform váltja ki, vagy párhuzamosan él (más domain, más márka)?
+3. **PDF** feltétlenül kell, vagy elég az e-mail + online ajánlatoldal (javaslat: online oldal elsődlegesen, PDF opcionális melléklet)?
+4. **Publikálás**: a tulajdonos Claude-ja közvetlenül publikálhat (`mcp_can_publish`), vagy minden landing az adminban kap emberi jóváhagyást?
+5. **A lead útja tovább**: elég az e-mail-értesítés + admin-lista, vagy kell CRM / foglalási rendszer / Google Sheets felé továbbítás?
+6. **Domain**: minden landing a `mybalatonholiday.com/ajanlat/…` alatt, vagy márkánként saját domain/aldomain?
+7. **Mérés**: GA4 és/vagy Meta Pixel kell-e az első kampányokhoz (ehhez sütikezelő is kell)?
 
-> Ez egy Laravel 13 + Filament 5 projekt (lásd CLAUDE.md). Készítsd el az alapokat a CLAUDE.md döntései szerint, hu és en nyelvvel:
->
-> 1. `config/site.php`: `locales` (hu alap, en), `sections`, `reserved_slugs`, `indexable` (env `SITE_INDEXABLE`, alapból false), `admin_emails` (env `ADMIN_EMAILS`, vesszővel). `config/app.php` timezone `Europe/Budapest`.
-> 2. `users.role` (admin/editor) és `users.mcp_can_publish`; a User implementálja a `FilamentUser`-t, `canAccessPanel` csak az `admin_emails` címeit engedje.
-> 3. Migrációk: `pages` (title, body, meta_description json; hero_image_id nullable; is_home; status enum; draft json nullable; published_at), `url_slugs`, `revisions`.
-> 4. Actions: `SaveDraft`, `PublishContent`, `ArchiveContent`, `RestoreRevision` – nyelvenkénti teljesség-ellenőrzés, magyar kötelező, HTML-tisztítás, foglalt slugok, slugváltáskor régi slug megtartása.
-> 5. Filament `PageResource`: Magyar / English fülek a munkapéldányon (title, slug – címből automatikusan, body RichEditor kép nélkül, meta_description), `is_home`, „Mentés” és „Publikálás” gomb, verziólista visszaállítással. Táblázat: magyar cím, állapot, van-e publikálatlan változás, módosítva.
-> 6. Útvonalak `url_slugs`-ból: `/`, `/en`, `/{slug}`, `/en/{slug}`; locale-middleware; 404 nem publikált vagy hiányos nyelvnél; 301 régi slugra.
-> 7. Blade layout mobile-first Tailwinddel: html lang, title, meta description, noindex ha kell, hreflang (csak létező fordítások + x-default → hu), nyelvváltó a CLAUDE.md szabálya szerint, olvasható tipográfia. JavaScript nem kell.
-> 8. Statikus HTML: `BuildStaticPages` action, `site:build` parancs, `public/.htaccess` szabály a `public/static/` kiszolgálására; publikáláskor az oldal azonnal újragenerálódik. `public/robots.txt`: `Disallow: /`. `QUEUE_CONNECTION=database`.
-> 9. Seeder: admin felhasználó, publikált főoldal HU („Üdvözlünk a Balatonnál”) és EN („Welcome to Lake Balaton”).
-> 10. Pest tesztek a CLAUDE.md „Kötelezően tesztelendő” listájából, ami ebben a lépésben releváns.
-> 11. Futtasd a teszteket, a Pintet és az `npm run build`-et, és foglald össze, mit csináltál.
->
-> Éles szerverre ne telepíts semmit, és ne commitolj .env fájlt.
-
-Előfeltétel: PHP 8.4 `intl`-lel, friss Composer, `gh` CLI. Mivel a mappa nem üres (benne van a CLAUDE.md), a Laravelt ideiglenes mappába telepítsd és másold át: `composer create-project laravel/laravel _app "^13.0"`, tartalmát a gyökérbe, majd `composer require filament/filament:"^5.0" -W`, `php artisan filament:install --panels` (panel ID: `admin`), `composer require laravel/boost --dev` (a `boost:install` a CLAUDE.md-t **ne írja felül**, csak hozzáfűzhet).
-
-**Következő munkamenet:** szállások + szezonális árak, média, ajánlatkérés (3. lépés).
+**Következő munkamenet:** a nyitott kérdések lezárása után a 3. lépés (landing MVP) – a `landings` adatmodell és az első blokkok.
 
 ===
 
