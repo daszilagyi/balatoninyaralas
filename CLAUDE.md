@@ -3,11 +3,13 @@
 > Claude Code minden indításkor beolvassa.
 >
 > Domain: `mybalatonholiday.com` (a cPanel-tárhely fő domainje; a GitHub-repó neve: `balatoninyaralas`).
-> Döntések utoljára frissítve: 2026-12-06 – **irányváltás: a fő cél a Claude-dal készített landingekre épülő keresztértékesítési platform.** A „megerősítésre vár” jelölésű pontok javaslatok, amíg a tulajdonos jóvá nem hagyja őket (lásd „Nyitott kérdések”).
+> Döntések utoljára frissítve: 2026-12-06 – **irányváltás: a fő cél a Claude-dal készített landingekre épülő keresztértékesítési platform; első kör: a Pelso Camping saját szállásai nyaralástervezővel / programajánlóval, a `mybalatonholiday.com`-on.** A „megerősítésre vár” jelölésű pontok javaslatok, amíg a tulajdonos jóvá nem hagyja őket (lásd „Nyitott kérdések”).
 
 ## A projekt
 
 **Keresztértékesítési platform Balaton-környéki ajánlatokhoz.** A cég tulajdonosa természetes nyelven leírja Claude-nak, milyen kampányoldalt (landinget) szeretne; Claude a saját skilljei és a platform szabályai alapján megtervezi, munkapéldányként feltölti, majd – ha a tulajdonos jóváhagyja – publikálja. A landing szövegblokkokból, feleletválasztós kártyákból, kvízből, lead-űrlapból, ajánlatdobozból és hasonló **előre gyártott, biztonságos blokkokból** áll. A kitöltés adatbázisba kerül, a látogató a megadott e-mail-címére személyre szabott ajánlatot kap (online ajánlatoldal, opcionálisan PDF-ben), az értékesítés pedig értesítést.
+
+**Első kör (döntés: 2026-12-06):** a **Pelso Camping (Alsóörs) saját szállásait** értékesítjük – mobilházak, parcellák, sátorhelyek – úgy, hogy a vendégnek **ingyenes, személyre szabott nyaralástervet vagy programajánlót** adunk (kvíz → napról napra terv a környék programjaival, esős napi B-tervvel → hozzá illő szállás és azonnali ajánlat). Minden landing a `mybalatonholiday.com` alatt fut, Pelso Camping arculattal és a Pelso Camping üzemeltetőjével mint adatkezelővel. A platform **leváltja a pelsocamping.hu Pelso Landing connectorát** (a meglévő ottani landingek átköltöztetése: lásd „Nyitott kérdések”). Partnerek ajánlatai és más márkák később jöhetnek – az adatmodell már márka-/adatkezelő-mezővel készül, hogy ne kelljen átépíteni.
 
 Folyamat: **tulajdonos leírja → Claude megtervezi (skill + `szabalyok`) → munkapéldány + előnézeti link → jóváhagyás → publikálás → leadek és ajánlatok → kampány-összesítő.**
 
@@ -137,7 +139,10 @@ php artisan test                   # Pest tesztek – minden változtatás után
 - Beküldés: `POST /kuldes/{landing}` JSON-nal a statikus oldalról. Honeypot + rate limit + `Origin`-ellenőrzés (a CSRF-token statikus oldalon nem használható, ez az útvonal kivétel a CSRF alól). A válaszokat a szerver a landing **aktuális élő** kvízdefiníciója szerint validálja (ismeretlen kulcs → elutasítás).
 - Utána sorban: köszönő/ajánló e-mail a látogatónak, értesítő e-mail a lead-címzettnek (a lead adatai az adminban, az e-mailben csak link + összefoglaló).
 - **Ajánlat**: a `result_key`-hez tartozó ajánlatváltozat (szövegek + katalógustételek + feltételek) → **személyre szabott online ajánlatoldal** (`/ajanlatod/{token}`, noindex, nem statikus, nem kitalálható token, lejár) – ez az elsődleges, mert mobilon olvasható és mérhető. **PDF** *(megerősítésre vár)*: ugyanebből a nézetből dompdf-fel, az e-mail mellékleteként.
-- **Katalógus** (`catalog_items`): amit keresztértékesítünk – saját szállás, partnerszállás, csomag, program, szolgáltatás. Név, típus, leírás, képek, ár (HUF/EUR, opcionálisan szezonális sávokkal), foglalási/ajánlatkérő URL, partner (ha nem saját). A landing szabályai ezekre hivatkoznak; a szállások részletes modellje (férőhely, NTAK, szezonális árak) a katalógus egyik típusa.
+- **Katalógus** (`catalog_items`): amit ajánlunk vagy értékesítünk. Első körben két típus:
+  - **szállástípus** (Pelso Camping: Beachview, Beach, Premium, Deluxe, Optimum, Venezia, 3 Bedroom mobilház; parcellatípusok; sátorhely): név, leírás, férőhely, alapterület, terasz, elhelyezkedés, képek, „kinek ajánljuk” címkék, árinformáció/kedvezmények szövegesen, foglalási URL (`pelsocamping.hu/booking_new/?lang=…`);
+  - **program** (a nyaralástervező és a programajánló alapja): név, helyszín, távolság a kempingtől (km), idősávok (délelőtt/délután/este), címkék (kisgyerek, iskolás, kamasz, pár, nagycsalád, baráti társaság; pihenés, gyerekprogram, aktív, kultúra, gasztro, kényelem), fedett-e (esős napra), kutyával látogatható-e, szezon (egész évben / medenceszezon / főszezon / dátumsáv), leírás, ismételhető-e, forrás és **utolsó ellenőrzés dátuma** (nyitvatartás, menetrend évente változik).
+  Később: partnerszállás, csomag, szolgáltatás. A tételek promptból tölthetők és frissíthetők (`katalogus_mentes`); Claude által gyűjtött programadat **ellenőrizetlen** jelölést kap, amíg a tulajdonos jóvá nem hagyja.
 - Megőrzés: a lead 12 hónap után automatikusan törlődik (naponta, ütemezve); a marketing-hozzájárulás visszavonható (leiratkozó link minden levélben). Export (CSV) csak adminisztrátornak.
 - **MCP-n keresztül személyes adat nem jön ki**: Claude csak összesítést lát (kitöltések száma, konverzió, szegmensek, válaszeloszlás), egyes leadet nem.
 
@@ -231,21 +236,23 @@ Szabályok: minden hívás naplózva (`mcp_logs`: felhasználó, eszköz, param�
 2. ✅ **CI/CD és éles környezet**: tarhely.eu, tar-feltöltés, mentés telepítés előtt, admin belépés működik (2026-12-06)
 3. **Landing MVP (kézzel, az adminból)**: `landings` modell a meglévő munkapéldány/verzió/slug mechanizmusra; blokkosztályok + Blade-blokkok (`hero`, `text`, `benefits`, `audience`, `faq`, `choice_cards`, `quiz`, `form`, `result`, `offer`, `cta`); `landing.js`; arculat-presetek és saját betűk; statikus generálás; `POST /kuldes`; `landing_submissions` + Filament lead-lista státusszal; köszönő + értesítő e-mail (SMTP); hozzájárulás-szövegek; 12 hónapos törlés. Média (medialibrary, `Image`) a hero- és galériaképekhez.
 4. **Claude-folyamat**: MCP (OAuth, `szabalyok` a blokkosztályokból, `tartalom_*`, `kep_*`, `verziok_lista`/`visszaallitas`, `archivalas`, `publikalas`, `fejlesztesi_keres`, `mcp_logs`), emberi nyelvű hibaüzenetek, előnézeti URL, a `landing-keszito` skill és a használati útmutató; próba: a mellékelt Pelso-nyaralástervező újraépítése blokkokból, **a tulajdonossal együtt, csak promptokkal** (elfogadási feltétel: közben senkinek nem kell kódhoz vagy adminhoz nyúlnia). **Ettől kezdve a tulajdonos maga készít landingeket → ez a platform MVP-je.**
-5. **Ajánlat-motor**: szabálymotor (szegmens, pont, eredmény), katalógus (`catalog_items`, a szállások is), személyre szabott ajánlatoldal tokennel, PDF-melléklet, lead-pontszám, `kampany_osszesito`, CSV-export.
-6. **Mérés és finomítás**: hozzájárulás-kezelő, GA4/Meta Pixel események, UTM-riport az adminban; első `widget` (pl. `nyaralastervezo`), ha a kampányok igénylik; A/B változatok.
+5. **Nyaralástervező és ajánlat (a Pelso-kör fő terméke)**: katalógus (szállástípusok + programok, promptból feltölthetően), szabálymotor (szegmens, pont, ajánlott szállás), az első két `widget`: **`nyaralastervezo`** (napról napra terv délelőtt/délután/este, esős napi B-terv, programcsere 3 alternatívából, kedvencek) és **`programajanlo`** (szűrhető programlista a válaszok alapján); személyre szabott ajánlatoldal tokennel (a terv + az ajánlott szállás + az aktuális kedvezmények), a terv e-mailben, PDF-melléklet, lead-pontszám, `kampany_osszesito`, CSV-export. Elfogadás: a mellékelt prototípus („Balatoni nyaralástervező”) teljes funkcionalitása blokkokból + widgetekből, promptból összerakva.
+6. **Mérés és finomítás**: hozzájárulás-kezelő, GA4/Meta Pixel események, UTM-riport az adminban; további widgetek igény szerint; A/B változatok; a pelsocamping.hu meglévő landingjeinek átköltöztetése és 301-es átirányítása.
 7. **Később**: általános oldalak designja, SEO, sitemap, jogi oldalak; `de`/`pl`; blog/programok, ha a keresztértékesítés indokolja; CRM- vagy foglalásirendszer-integráció.
 
 ## Nyitott kérdések (a tulajdonos dönt)
 
-1. **Mit és kinek értékesítünk keresztbe?** Saját szállások, Pelso Camping, partnerek szolgáltatásai? Márkánként külön arculat és külön **adatkezelő** kell a landingen (a lead jogi gazdája)?
-2. **A pelsocamping.hu Pelso Landing connectorral** mi a viszony: ez a platform váltja ki, vagy párhuzamosan él (más domain, más márka)?
+Eldöntve (2026-12-06): első körben a Pelso Camping saját szállásai, nyaralástervezővel / programajánlóval; a Pelso Landing connectort ez a platform váltja le; minden landing a `mybalatonholiday.com`-on fut.
+
+1. **Adatkezelő**: a Pelso Camping üzemeltetőjének pontos cégadatai és az adatkezelési tájékoztató helye (a landing láblécébe és a hozzájárulás szövegébe kell). Mivel a landing nem a pelsocamping.hu-n fut, a tájékoztatóban szerepeljen, hogy a `mybalatonholiday.com` az ő megbízásukból kezeli az adatokat (adatfeldolgozói viszony) – jogi ellenőrzés javasolt.
+2. **A pelsocamping.hu meglévő landingjei**: átköltöztessük őket (és a régi címeket átirányítsuk ide), vagy hagyjuk lejárni? Mikor kapcsoljuk le a régi connectort?
 3. **PDF** feltétlenül kell, vagy elég az e-mail + online ajánlatoldal (javaslat: online oldal elsődlegesen, PDF opcionális melléklet)?
 4. **Publikálás**: a tulajdonos Claude-ja közvetlenül publikálhat (`mcp_can_publish`), vagy minden landing az adminban kap emberi jóváhagyást?
 5. **A lead útja tovább**: elég az e-mail-értesítés + admin-lista, vagy kell CRM / foglalási rendszer / Google Sheets felé továbbítás?
-6. **Domain**: minden landing a `mybalatonholiday.com/ajanlat/…` alatt, vagy márkánként saját domain/aldomain?
+6. **Programadatok**: ki ellenőrzi a programkatalógust (nyitvatartás, menetrend, árak), és milyen gyakran? Javaslat: Claude összegyűjti, a tulajdonos promptban jóváhagyja, évente egyszer szezon előtt frissítés.
 7. **Mérés**: GA4 és/vagy Meta Pixel kell-e az első kampányokhoz (ehhez sütikezelő is kell)?
 
-**Következő munkamenet:** a nyitott kérdések lezárása után a 3. lépés (landing MVP) – a `landings` adatmodell és az első blokkok.
+**Következő munkamenet:** a 3. lépés (landing MVP) – a `landings` adatmodell (márka-/adatkezelő-mezővel) és az első blokkok. A nyitott 1. kérdés (adatkezelő) az első éles landing előtt kell, a fejlesztést nem akasztja meg.
 
 ===
 
