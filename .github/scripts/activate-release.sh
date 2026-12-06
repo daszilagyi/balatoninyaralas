@@ -11,6 +11,8 @@
 #
 # Nyilvános repó: a kimenet az Actions-naplóba kerül – jelszót, .env-tartalmat nem írunk ki.
 set -euo pipefail
+# Ha egy parancs hibával áll le, kiírjuk, hol (a parancsokban nincs titok).
+trap 'echo "HIBA a(z) $LINENO. sorban: $BASH_COMMAND (kilépési kód: $?)"' ERR
 
 DEPLOY_PATH="$1"
 RELEASE="$2"
@@ -89,10 +91,11 @@ DB_NAME="${DB_INFO#* }"
 DB_NAME="$(printf '%s' "$DB_NAME" | base64 -d)"
 
 if [ "$DB_CONNECTION" = "mysql" ] || [ "$DB_CONNECTION" = "mariadb" ]; then
-    command -v mysqldump >/dev/null || { rm -f "$CNF"; fail "a mysqldump nem érhető el a szerveren – mentés nélkül nem migrálunk."; }
+    DUMP="$(command -v mariadb-dump || command -v mysqldump || true)"
+    [ -n "$DUMP" ] || { rm -f "$CNF"; fail "a mariadb-dump / mysqldump nem érhető el a szerveren – mentés nélkül nem migrálunk."; }
 
     BACKUP="$SHARED/backups/$RELEASE.sql.gz"
-    if (umask 077 && mysqldump --defaults-extra-file="$CNF" --single-transaction --quick --no-tablespaces \
+    if (umask 077 && "$DUMP" --defaults-extra-file="$CNF" --single-transaction --quick --no-tablespaces \
         "$DB_NAME" | gzip > "$BACKUP"); then
         rm -f "$CNF"
         echo "Adatbázis-mentés kész: backups/$RELEASE.sql.gz"
@@ -105,7 +108,8 @@ if [ "$DB_CONNECTION" = "mysql" ] || [ "$DB_CONNECTION" = "mariadb" ]; then
 fi
 
 # --- Laravel ----------------------------------------------------------------
-"$PHP" artisan storage:link --force >/dev/null
+# public/storage → storage/app/public; bash-sel, mert megosztott tárhelyen a PHP symlink() gyakran tiltott.
+ln -sfn ../storage/app/public public/storage
 "$PHP" artisan migrate --force --no-interaction
 
 if [ "$SEED" = "1" ]; then
