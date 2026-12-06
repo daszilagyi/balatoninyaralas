@@ -52,6 +52,8 @@ Az utolsó parancs kiírja a publikus kulcsot – egyetlen sor, így kezdődik: 
 4. Az `authorized_keys`-be (*Edit*) egy sorban a publikus kulcs (`ssh-ed25519 AAAA… github-actions-deploy`) → *Save Changes*.
 5. *Change Permissions*: `.ssh` → **700**, `authorized_keys` → **600**.
 
+> Az `authorized_keys` **fájl** legyen, ne mappa (a File Managerben könnyű mappaként létrehozni). Ellenőrzés a terminálban: `ls -la ~/.ssh` – a sor `-rw-------`-tel kezdődjön, ne `d`-vel.
+
 ### 1/b. Importálás – általános cPanel („SSH Access” menüvel)
 
 1. Lépj be a cPanelbe (tarhely.eu ügyfélkapu → a tárhely → *cPanel belépés*).
@@ -104,7 +106,7 @@ ssh -i ~/.ssh/balatoninyaralas_deploy mybalato@185.51.188.77 \
 
 A régi tartalom a `public_html.regi` mappában marad (később törölhető). Visszaállítás: `rm public_html && mv public_html.regi public_html`.
 
-- **PHP-verzió** (CloudLinux): cPanel → **Select PHP Version** → **8.4** → *Extensions* fülön bekapcsolva: `intl`, `pdo_mysql`, `mbstring`, `fileinfo`, `gd`, `zip`. A parancssori `php` is ezt a verziót használja.
+- **PHP-verzió:** cPanel → **MultiPHP Manager** → a domainhez **PHP 8.4 (ea-php84)**. Ez csak a webes PHP-t állítja: a parancssori `php` (`/usr/local/bin/php`) a tarhely.eu-n **8.1** marad, ezért a telepítő (`PHP_BIN`) és a cron **mindig a teljes utat** használja: `/opt/cpanel/ea-php84/root/usr/bin/php`. A bővítmények (`intl`, `pdo_mysql`, `mbstring`, `fileinfo`, `gd`, `zip`, `sodium`) az ea-php84-ben megvannak; ha egy hiányzik, a szolgáltató telepíti. Ellenőrzés: `/opt/cpanel/ea-php84/root/usr/bin/php -m`.
 - **SSL:** cPanel → **AutoInstall SSL** / *SSL/TLS Certificates* – a symlink után ellenőrizd, hogy a tanúsítvány érvényes.
 - Kiegészítő (addon) domainnél nem kell symlink: cPanel → *Domains* → *Document Root*: `balatoninyaralas/current/public`.
 
@@ -158,11 +160,20 @@ SEED_ADMIN_PASSWORD='<erős jelszó>'
 
 Jelszót egyszeres idézőjelbe tegyél (`'...'`), így a különleges karakterek (`#`, `$`, `"`) sem okoznak gondot.
 
+Mire figyelj:
+
+- Ne a helyi `.env`-et másold: a friss Laravel-`.env`-ben a `DB_HOST` … `DB_PASSWORD` sorok `#`-tel ki vannak kommentezve – így a telepítő mentése „Access denied … using password: NO” hibával áll le.
+- Ellenőrzés (csak a kulcsokat és az értékek hosszát írja ki): `grep -nE '^DB_' .env | awk '{i=index($0,"="); print substr($0,1,i-1), length(substr($0,i+1))}'` – hat sor, mind 0-nál hosszabb.
+- A `SEED_ADMIN_PASSWORD` nélkül a seed szándékosan leáll (szerveren nem generálunk jelszót, mert a napló nyilvános).
+- Élesben a Laravel a **gyorsítótárazott** konfigurációt olvassa: a `.env` későbbi módosítása csak új telepítés vagy `php artisan optimize` (a `current` mappában, teljes PHP-úttal) után lép életbe.
+
 ## 5. GitHub Environment és secretek
 
 GitHub → repó → *Settings* → *Environments* → `production`. Ajánlott: *Deployment branches and tags* → **Selected**: `main` és `v*` tagek.
 
-Secretek (a saját gépeden, a `gh` CLI-vel):
+Secretek (a saját gépeden, a `gh` CLI-vel).
+
+> **Git Bash-ben** a `/`-rel kezdődő értékeket (`DEPLOY_PATH`, `PHP_BIN`) a shell Windows-útvonallá alakítja (`C:/Program Files/Git/home/…`), és ez kerülne a secretbe. Ezeket `MSYS_NO_PATHCONV=1 gh secret set …` formában, vagy PowerShellből állítsd be.
 
 ```bash
 gh secret set SSH_HOST        --env production --body "<host>"
@@ -170,8 +181,8 @@ gh secret set SSH_PORT        --env production --body "<port>"
 gh secret set SSH_USER        --env production --body "<cpanel-felhasználó>"
 gh secret set SSH_PRIVATE_KEY --env production < ~/.ssh/balatoninyaralas_deploy
 ssh-keyscan -p <port> <host> 2>/dev/null | gh secret set SSH_KNOWN_HOSTS --env production
-gh secret set DEPLOY_PATH     --env production --body "/home/<cpanel-felhasználó>/balatoninyaralas"
-gh secret set PHP_BIN         --env production --body "/opt/cpanel/ea-php84/root/usr/bin/php"
+MSYS_NO_PATHCONV=1 gh secret set DEPLOY_PATH --env production --body "/home/<cpanel-felhasználó>/balatoninyaralas"
+MSYS_NO_PATHCONV=1 gh secret set PHP_BIN     --env production --body "/opt/cpanel/ea-php84/root/usr/bin/php"
 
 # Opcionális – élesítésig jelszót kér az egész oldal:
 gh secret set BASIC_AUTH_USER     --env production --body "<név>"
@@ -188,12 +199,16 @@ cPanel → **Cron Jobs** → *Common Settings*: *Once Per Minute* → parancs:
 /opt/cpanel/ea-php84/root/usr/bin/php /home/<felhasználó>/balatoninyaralas/current/artisan schedule:run >> /dev/null 2>&1
 ```
 
+A sima `php` itt a 8.1-es parancssori PHP lenne – mindig a teljes utat add meg.
+
 ## 7. Első telepítés
 
 1. A `main`-en legyenek a változások (PR-ek mergelve).
 2. GitHub → *Actions* → **Telepítés** → *Run workflow* → branch: `main`, **seed: ✓** → *Run*.
-3. Siker után töröld a `SEED_ADMIN_PASSWORD` sort a `shared/.env`-ből.
+   A naplóban az *Aktiválás* lépésnél: `Admin: … (jelszó: SEED_ADMIN_PASSWORD)` és `Statikus oldalak elkészültek: N fájl` (N > 0). Ha `SEED: 0` látszik, a pipa kimaradt.
+3. `public_html` → symlink (3. lépés).
 4. Belépés: `https://<domain>/admin` (az `ADMIN_EMAILS` első címe + a `SEED_ADMIN_PASSWORD`).
+5. Utána töröld a `SEED_ADMIN_PASSWORD` sort a `shared/.env`-ből, és a `current` mappában futtasd: `/opt/cpanel/ea-php84/root/usr/bin/php artisan optimize`.
 
 ## Kiadás (minden további telepítés)
 
@@ -214,8 +229,18 @@ ln -sfn releases/<előző> current.tmp && mv -Tf current.tmp current
 Ha az adatbázist is vissza kell állítani (a migráció előtti mentésből):
 
 ```bash
-gunzip < shared/backups/<kiadás>.sql.gz | mysql -u <felhasználó>_balaton -p <felhasználó>_balaton
+gunzip < shared/backups/<kiadás>.sql.gz | mariadb -u <felhasználó>_balaton -p <felhasználó>_balaton
 ```
+
+## A tarhely.eu tárhely sajátosságai (CloudLinux + CageFS, Jailed SSH)
+
+Az első telepítéskor derültek ki; a telepítő már kezeli őket:
+
+- **Nincs `rsync`** a szerveren → a kiadás `tar.gz`-ként megy fel SSH-n (`deploy.yml`).
+- **Nincs `/dev/fd`** → a szerveren futó scriptben nem használható process substitution (`< <(...)`).
+- A PHP `symlink()` megbízhatatlan → a `public/storage` linket a script `ln`-nel készíti, nem `artisan storage:link`-kel.
+- A `mysqldump` név elavult → a mentés a `mariadb-dump`-ot használja, ha van.
+- Az `activate-release.sh` hibánál kiírja a sor számát és a parancsot (`HIBA a(z) N. sorban: …`).
 
 ## Biztonság
 
