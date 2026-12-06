@@ -1,4 +1,4 @@
-# Ami NEM kerül fel a szerverre (rsync --exclude-from).
+# Ami NEM kerül fel a szerverre (a deploy.yml rsync --exclude-from-ja válogat a futón, utána tar-csomag megy SSH-n).
 /.git/
 /.github/
 /.claude/

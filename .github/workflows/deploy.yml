@@ -104,13 +104,23 @@ jobs:
         env:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           RELEASE: ${{ steps.release.outputs.name }}
+        # A tárhelyen (CageFS) nincs rsync, ezért tar-csomagot küldünk SSH-n.
+        # A futón az rsync csak helyben válogat a deploy-exclude.txt szerint.
         run: |
-          ssh deploy-target "mkdir -p '$DEPLOY_PATH/releases/$RELEASE'"
-          # A változatlan fájlok az előző kiadásból hardlinkelődnek (gyors, kevés hely).
-          rsync -az --delete \
-            --link-dest="$DEPLOY_PATH/current/" \
-            --exclude-from=.github/deploy-exclude.txt \
-            ./ "deploy-target:$DEPLOY_PATH/releases/$RELEASE/"
+          STAGE="$RUNNER_TEMP/release"
+          rsync -a --exclude-from=.github/deploy-exclude.txt ./ "$STAGE/"
+          tar -C "$STAGE" -czf "$RUNNER_TEMP/release.tar.gz" .
+          echo "Csomag mérete: $(du -h "$RUNNER_TEMP/release.tar.gz" | cut -f1)"
+
+          ssh deploy-target "command -v tar >/dev/null && command -v gzip >/dev/null" \
+            || { echo "::error::A szerveren nincs tar vagy gzip."; exit 1; }
+
+          if ! ssh deploy-target "mkdir -p '$DEPLOY_PATH/releases/$RELEASE' && tar -xzf - -C '$DEPLOY_PATH/releases/$RELEASE'" \
+              < "$RUNNER_TEMP/release.tar.gz"; then
+            ssh deploy-target "rm -rf '$DEPLOY_PATH/releases/$RELEASE'" || true
+            echo "::error::A feltöltés nem sikerült."
+            exit 1
+          fi
 
       - name: Jelszavas védelem (ha be van állítva)
         id: auth

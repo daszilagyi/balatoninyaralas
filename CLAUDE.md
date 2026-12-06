@@ -31,7 +31,7 @@ Az élesítés **a lehető leghamarabb**, MVP-vel (lásd „Ütemterv”).
 | Sor / ütemező | `database` queue driver, cronból futtatott `schedule:run` |
 | Tesztek | Pest |
 | Fejlesztői eszköz | `laravel/boost` (csak `--dev`; verzióhelyes dokumentáció Claude Code-nak) |
-| CI/CD | GitHub Actions → rsync SSH-n a tarhely.eu-ra (megosztott tárhely, cPanel) |
+| CI/CD | GitHub Actions → tar-csomag SSH-n a tarhely.eu-ra (megosztott tárhely, cPanel; a szerveren nincs rsync) |
 
 Jóváhagyott függőségek indoklása: Passport – a claude.ai egyéni connectorai OAuth-ot várnak, a `laravel/mcp` erre épít; medialibrary – képkonverziók (WebP/AVIF, méretek) és Filament-integráció saját kód helyett.
 
@@ -174,10 +174,10 @@ Szabályok: minden hívás naplózva (`mcp_logs`: felhasználó, eszköz, param�
 ## Telepítés (tájékoztató, Claude Code nem futtatja)
 
 - **Egyetlen környezet: éles** (nincs staging – döntés: 2026-12-05). Telepítés **csak GitHub Release közzétételével** (a `main`-ről), vagy kézi indítással a `main`-ről/tagről. Minden telepítés előtt automatikus adatbázis-mentés (`shared/backups`, utolsó 10). Részletek és egyszeri beállítás: `docs/telepites.md`.
-- Actions lépései (`.github/workflows/deploy.yml`, előtte a `tests.yml` SQLite + MySQL + MariaDB): `composer install --no-dev`, `npm run build`, `filament:assets`, rsync egy új `releases/<dátum>` mappába, majd `.github/scripts/activate-release.sh`: `shared/.env` + `shared/storage` bekötése, adatbázis-mentés, `php artisan migrate --force`, `optimize`, `php artisan site:build`, `current` symlink átfordítása (leállás nélkül, visszagörgethető, az utolsó 5 kiadás marad).
+- Actions lépései (`.github/workflows/deploy.yml`, előtte a `tests.yml` SQLite + MySQL + MariaDB): `composer install --no-dev`, `npm run build`, `filament:assets`, tar-csomag SSH-n egy új `releases/<dátum>` mappába, majd `.github/scripts/activate-release.sh`: `shared/.env` + `shared/storage` bekötése, adatbázis-mentés, `php artisan migrate --force`, `optimize`, `php artisan site:build`, `current` symlink átfordítása (leállás nélkül, visszagörgethető, az utolsó 5 kiadás marad).
 - A repó nyilvános, így az Actions-napló is: telepítéskor jelszó vagy `.env`-tartalom nem kerülhet a kimenetre.
 - Dokumentumgyökér: `current/public`; `storage/` és `.env` a kiadásokon kívül, közös mappában.
-- Cron (cPanel): `* * * * * php <út>/current/artisan schedule:run`. Az ütemező percenként `queue:work --stop-when-empty --max-time=50`-et futtat `withoutOverlapping()`-gal, naponta törli a lejárt ajánlatkéréseket.
+- Cron (cPanel): `* * * * * /opt/cpanel/ea-php84/root/usr/bin/php <út>/current/artisan schedule:run` (a sima `php` a tárhelyen 8.1!). Az ütemező percenként `queue:work --stop-when-empty --max-time=50`-et futtat `withoutOverlapping()`-gal, naponta törli a lejárt ajánlatkéréseket.
 - Mentés: napi `mysqldump` (14 nap), heti külső mentés.
 
 ## Ütemterv – MVP-vel minél előbb élesíteni
