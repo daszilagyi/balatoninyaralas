@@ -15,9 +15,22 @@ Egy Laravel-alkalmazás, három bejárat, egy MySQL-adatbázis és médiatár:
 
 - `/` – látogatói oldal: landingek és általános oldalak, **előre generált statikus HTML**-ként (lásd „Statikus HTML”); a kitöltés egyetlen POST-végponton megy a Laravelhez
 - `/admin` – Filament admin (landingek, leadek, katalógus, beállítások; szerepkörök: adminisztrátor, szerkesztő)
-- `/mcp` – Claude-nak szóló MCP szerver, OAuth-hitelesítéssel – **a platform fő szerkesztőfelülete**
+- `/mcp` – Claude-nak szóló MCP szerver, OAuth-hitelesítéssel – **a platform fő (a tulajdonosnak egyetlen) szerkesztőfelülete**
 
-Célok sorrendben: **Claude-ból biztonságosan publikálható landing > a lead és az ajánlat megbízhatóan célba ér (GDPR-tisztán) > gyors mobilon > tiszta többnyelvűség > egyszerűen karbantartható.**
+Célok sorrendben: **csak prompttal, technikai tudás nélkül használható > Claude-ból biztonságosan publikálható landing > a lead és az ajánlat megbízhatóan célba ér (GDPR-tisztán) > gyors mobilon > tiszta többnyelvűség > egyszerűen karbantartható.**
+
+### Alapelv: a felhasználó nem informatikus, csak promptol
+
+A tulajdonos (és később a munkatársai) **nem nyúl HTML-hez, CSS-hez, JavaScripthez, PHP-hoz, beállítófájlhoz vagy szerverhez**, és nem is kell értenie hozzájuk. Minden üzleti művelet elvégezhető egy claude.ai-beszélgetésben, magyarul. Ebből következik:
+
+- **Minden, ami tartalom vagy üzleti beállítás, MCP-eszközzel is elérhető**: landing létrehozása, szövegcsere, fordítás, képcsere, arculat, kvízkérdések, ajánlatszabályok, katalógustételek és árak, lead-címzettek, köszönő- és ajánlatlevél szövege, publikálás, archiválás, **visszaállítás korábbi változatra**, kampány-összesítő. Ha valamit csak az adminban vagy kódban lehet megcsinálni, az hiányosság.
+- **Az admin opcionális**: kattintással áttekinthető felület (leadek listája, státuszállítás, képfeltöltés húzással, előnézet), de semmilyen folyamat nem függhet tőle. Szerkesztőmezőben sincs nyers HTML (csak a blokkok űrlapjai).
+- **A hibák emberi nyelven jönnek vissza**: minden validációs hiba magyar, üzleti nyelvű, mezőpontos és javítható („A 3. kvízkérdésnek legalább 2 válaszlehetőség kell”), gépi kóddal együtt, hogy Claude maga javítsa és újramentse – a felhasználónak ne kelljen hibát értelmeznie.
+- **Minden lépés visszafordítható és látható**: mentés mindig munkapéldányba, minden mentés után előnézeti link, publikálás csak kifejezett „mehet/publikáld” után, minden változat visszaállítható egy mondattal („állítsd vissza a tegnapi verziót”). MCP-n nincs végleges törlés.
+- **Jó alapértékek mindenhol**: egy landinghez elég a cél, a célcsoport és az ajánlat; a többit (arculat, sorrend, hozzájárulás-szövegek, levélkeret, noindex, megőrzés) a platform és a skill kitölti. Kötelező technikai döntés a felhasználónál nincs.
+- **Amit a blokkok nem tudnak, abból fejlesztési kérés lesz, nem kerülőút**: Claude ilyenkor nem próbál HTML-lel megoldani semmit, hanem a `fejlesztesi_keres` eszközzel rögzíti az igényt (mit szeretne a tulajdonos, melyik landinghez), a fejlesztő e-mailt kap, és a kérés az adminban követhető. Új blokk vagy widget csak kódban, PR-rel, tesztelve kerül be – utána a `szabalyok` automatikusan kínálja.
+- **Egyszeri technikai beállítás** (domain, SMTP, DNS, sütikezelő, mérőkódok azonosítói, felhasználók felvétele) a fejlesztő dolga; ezek a tulajdonos elől rejtve maradnak.
+- A skill és a `szabalyok` szövegei a felhasználó nyelvén szólnak (landing, kérdés, ajánlat, levél), nem fejlesztői nyelven; Claude a válaszaiban sem használ technikai zsargont (JSON, slug, deploy), hanem azt mondja meg, mi látszik az oldalon.
 
 ## Stack
 
@@ -174,19 +187,25 @@ Eszközök (magyar nevek, a Pelso Landing connector mintájára):
 | `tartalom_lekeres` | Egy tartalom minden nyelven (élő + munkapéldány) |
 | `tartalom_mentes` | Létrehozás/módosítás, **mindig a munkapéldányba**; validációs hibáknál mezőpontos, javítható hibalista; válaszban az előnézeti URL |
 | `forditas_mentes` | Egy nyelv mentése meglévő tartalom munkapéldányába |
-| `kep_feltoltes`, `kepek_listaja` | Médiatár, nyelvenkénti alt szöveggel |
-| `katalogus_lista` | A keresztértékesíthető tételek (azonosító, típus, név, ár, érvényesség) – a szabályok ezekre hivatkoznak |
-| `publikalas` | Csak ha a felhasználónál `mcp_can_publish = true` |
+| `kep_feltoltes`, `kepek_listaja` | Médiatár, nyelvenkénti alt szöveggel; feltöltés a chatbe csatolt képből vagy nyilvános URL-ből (ha a claude.ai a csatolmányt nem tudja átadni, Claude az admin húzd-és-ejtsd feltöltőjére irányít, és a kép ott azonnal kiválasztható) |
+| `katalogus_lista`, `katalogus_mentes` | A keresztértékesíthető tételek (típus, név, leírás, kép, ár, érvényesség) – a szabályok ezekre hivatkoznak; módosítás munkapéldányba, mint a landingeknél |
+| `verziok_lista`, `visszaallitas` | Egy tartalom korábbi változatai emberi leírással („tegnap 14:20, Claude: kvízkérdés átírva”); bármelyik visszatölthető a munkapéldányba |
+| `archivalas` | Landing levétele az oldalról (visszahozható) – törlés nincs |
+| `publikalas` | Csak ha a felhasználónál `mcp_can_publish = true`; a válaszban az élő link |
 | `kampany_osszesito` | Landingenként: megtekintés (ha van mérés), kitöltés, konverzió, szegmens- és válaszeloszlás, státuszok – **személyes adat nélkül** |
+| `fejlesztesi_keres` | Amit a meglévő blokkok nem tudnak: az igény rögzítése a fejlesztőnek (e-mail + admin-lista), a felhasználó visszajelzést kap a státuszáról |
 
 Szabályok: minden hívás naplózva (`mcp_logs`: felhasználó, eszköz, paraméterek összefoglalója, eredmény, idő); MCP-n keresztül nincs törlés, csak archiválás; minden módosítás verzióként visszavonható.
 
-**Claude-skill** (`docs/claude-skill/landing-keszito/SKILL.md`, a repóban verziózva, a tulajdonos claude.ai-fiókjába telepítve): hogyan kérdezzen vissza (cél, célcsoport, ajánlat, határidő, nyelvek), hogyan építse fel a landinget (fájdalompont → ígéret → kvíz → lead → ajánlat), hangnem, tiltott állítások, ellenőrzőlista publikálás előtt. A skill a sémát nem másolja – a `szabalyok` eszköz az egyetlen forrás.
+**Claude-skill** (`docs/claude-skill/landing-keszito/SKILL.md`, a repóban verziózva, a tulajdonos claude.ai-fiókjába telepítve – a telepítést a fejlesztő végzi): hogyan kérdezzen vissza üzleti nyelven (cél, célcsoport, ajánlat, határidő, nyelvek – legfeljebb néhány kérdés, a többi alapérték), hogyan építse fel a landinget (fájdalompont → ígéret → kvíz → lead → ajánlat), hangnem, tiltott állítások, ellenőrzőlista publikálás előtt, és hogyan számoljon be emberi nyelven (mi változott, előnézeti link, mi a következő lépés). A skill a sémát nem másolja – a `szabalyok` eszköz az egyetlen forrás.
+
+**Használati útmutató a tulajdonosnak** (`docs/hasznalati-utmutato.md`, a 4. lépésben): egy oldal, technikai szavak nélkül – a connector egyszeri hozzáadása, mintapromptok („Készíts egy tavaszi előfoglalási landinget családoknak kvízzel”, „Cseréld le a 2. kérdést”, „Hány kitöltés jött a héten?”, „Állítsd vissza a tegnapi változatot”), és mit tegyen, ha valami nem úgy működik.
 
 ### Tesztelés és minőség
 
 - **Minden új funkcióhoz Pest teszt.** Commit előtt `php artisan test` és `./vendor/bin/pint` zöld.
-- Kötelezően tesztelendő: nyelvi útvonalak és 404 hiányzó fordításnál, 301 régi slugra, foglalt slugok, hreflang és nyelvváltó, piszkozat nem látszik élőben, publikálás után statikus fájl készül, admin-jogosultság és szerepkörök, MCP-eszközök (jogosultság + munkapéldány + napló), **landing-séma (ismeretlen blokk/kulcs, tiltott HTML, hosszkorlát, kontraszt elutasítva), szabálymotor (szerver = JS-előnézet ugyanarra a bemenetre), beküldés (honeypot, rate limit, Origin, hozzájárulás nélkül elutasítva, ismeretlen válaszkulcs elutasítva), e-mail sorba kerül, tesztmódú előnézetből nem megy levél, ajánlattoken nem kitalálható és lejár, 12 hónapos törlés, MCP-n nem jön ki személyes adat.**
+- Kötelezően tesztelendő: nyelvi útvonalak és 404 hiányzó fordításnál, 301 régi slugra, foglalt slugok, hreflang és nyelvváltó, piszkozat nem látszik élőben, publikálás után statikus fájl készül, admin-jogosultság és szerepkörök, MCP-eszközök (jogosultság + munkapéldány + napló), **landing-séma (ismeretlen blokk/kulcs, tiltott HTML, hosszkorlát, kontraszt elutasítva), szabálymotor (szerver = JS-előnézet ugyanarra a bemenetre), beküldés (honeypot, rate limit, Origin, hozzájárulás nélkül elutasítva, ismeretlen válaszkulcs elutasítva), e-mail sorba kerül, tesztmódú előnézetből nem megy levél, ajánlattoken nem kitalálható és lejár, 12 hónapos törlés, MCP-n nem jön ki személyes adat, minden validációs hiba magyar és mezőpontos, visszaállítás MCP-n működik.**
+- Új funkció csak akkor kész, ha **promptból is használható**: ha tartalmat vagy üzleti beállítást érint, legyen hozzá MCP-út és teszt, és a `szabalyok` mutassa.
 - A CI a teszteket SQLite-on **és** MySQL/MariaDB-n is futtatja (JSON-lekérdezések eltérnek).
 - Kis, egy célú commitok; ágakon dolgozz, PR-rel. A `main` ágra közvetlenül ne pushold.
 
@@ -211,7 +230,7 @@ Szabályok: minden hívás naplózva (`mcp_logs`: felhasználó, eszköz, param�
 1. ✅ **Alapok**: Laravel + Filament, oldalak (hu, en), `url_slugs`, munkapéldány + verziók, szerepkörök, statikus HTML-generálás
 2. ✅ **CI/CD és éles környezet**: tarhely.eu, tar-feltöltés, mentés telepítés előtt, admin belépés működik (2026-12-06)
 3. **Landing MVP (kézzel, az adminból)**: `landings` modell a meglévő munkapéldány/verzió/slug mechanizmusra; blokkosztályok + Blade-blokkok (`hero`, `text`, `benefits`, `audience`, `faq`, `choice_cards`, `quiz`, `form`, `result`, `offer`, `cta`); `landing.js`; arculat-presetek és saját betűk; statikus generálás; `POST /kuldes`; `landing_submissions` + Filament lead-lista státusszal; köszönő + értesítő e-mail (SMTP); hozzájárulás-szövegek; 12 hónapos törlés. Média (medialibrary, `Image`) a hero- és galériaképekhez.
-4. **Claude-folyamat**: MCP (OAuth, `szabalyok` a blokkosztályokból, `tartalom_*`, `kep_*`, `publikalas`, `mcp_logs`), előnézeti URL, a `landing-keszito` skill; próba: a mellékelt Pelso-nyaralástervező újraépítése blokkokból. **Ettől kezdve a tulajdonos maga készít landingeket → ez a platform MVP-je.**
+4. **Claude-folyamat**: MCP (OAuth, `szabalyok` a blokkosztályokból, `tartalom_*`, `kep_*`, `verziok_lista`/`visszaallitas`, `archivalas`, `publikalas`, `fejlesztesi_keres`, `mcp_logs`), emberi nyelvű hibaüzenetek, előnézeti URL, a `landing-keszito` skill és a használati útmutató; próba: a mellékelt Pelso-nyaralástervező újraépítése blokkokból, **a tulajdonossal együtt, csak promptokkal** (elfogadási feltétel: közben senkinek nem kell kódhoz vagy adminhoz nyúlnia). **Ettől kezdve a tulajdonos maga készít landingeket → ez a platform MVP-je.**
 5. **Ajánlat-motor**: szabálymotor (szegmens, pont, eredmény), katalógus (`catalog_items`, a szállások is), személyre szabott ajánlatoldal tokennel, PDF-melléklet, lead-pontszám, `kampany_osszesito`, CSV-export.
 6. **Mérés és finomítás**: hozzájárulás-kezelő, GA4/Meta Pixel események, UTM-riport az adminban; első `widget` (pl. `nyaralastervezo`), ha a kampányok igénylik; A/B változatok.
 7. **Később**: általános oldalak designja, SEO, sitemap, jogi oldalak; `de`/`pl`; blog/programok, ha a keresztértékesítés indokolja; CRM- vagy foglalásirendszer-integráció.
