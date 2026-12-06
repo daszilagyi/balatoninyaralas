@@ -5,10 +5,13 @@ use App\Actions\SaveDraft;
 use App\Models\Page;
 use App\Support\Actor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
+    // A Livewire injektálási jelzői statikusak: tesztenként nullázzuk, mint élesben kérésenként.
+    ->beforeEach(fn () => Livewire::flushState())
     ->in('Feature');
 
 /*

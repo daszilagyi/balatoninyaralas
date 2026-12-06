@@ -156,6 +156,8 @@ it('a lista mutatja az állapotot és a publikálatlan változást', function ()
 it('az admin felület megkapja a Livewire-t, a látogatói oldal nem', function () {
     publishedPage(bilingualPage());
 
-    $this->get('/admin/login')->assertOk()->assertSee('livewire', false);
+    // A Livewire szkriptjének ténylegesen be kell töltődnie, különben a belépés csak újratölti az oldalt.
+    expect($this->get('/admin/login')->assertOk()->getContent())
+        ->toMatch('/<script[^>]+src="[^"]*livewire[^"]*\.js/');
     $this->get('/rolunk')->assertOk()->assertDontSee('livewire', false)->assertDontSee('<script', false);
 });
