@@ -7,6 +7,7 @@ use App\Models\Landing;
 use App\Models\LandingSubmission;
 use App\Models\Page;
 use App\Models\User;
+use Carbon\CarbonInterval;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Passport\Passport;
 use Spatie\MediaLibrary\Conversions\Events\ConversionHasBeenCompletedEvent;
 use Spatie\MediaLibrary\MediaCollections\Events\MediaHasBeenAddedEvent;
 
@@ -56,6 +58,14 @@ class AppServiceProvider extends ServiceProvider
                 $event->media->model->rebuildPages();
             }
         });
+
+        // Claude (MCP) bejelentkezése: magyar engedélyező oldal; a token 30 napig él,
+        // frissítéssel 1 évig – utána újra be kell lépni.
+        Passport::authorizationView('mcp.authorize');
+        Passport::tokensExpireIn(CarbonInterval::days(30));
+        Passport::refreshTokensExpireIn(CarbonInterval::year());
+
+        RateLimiter::for('mcp', fn (Request $request) => Limit::perMinute(120)->by('mcp|'.($request->user()?->getAuthIdentifier() ?? hash('sha256', (string) $request->ip()))));
 
         // Lead-beküldés: IP-alapú korlát, a kulcs csak hash a gyorsítótárban (IP-t nem tárolunk).
         RateLimiter::for('submissions', function (Request $request) {
