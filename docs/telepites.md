@@ -250,6 +250,7 @@ Az első telepítéskor derültek ki; a telepítő már kezeli őket:
 - A PHP `symlink()` megbízhatatlan → a `public/storage` linket a script `ln`-nel készíti, nem `artisan storage:link`-kel.
 - A `mysqldump` név elavult → a mentés a `mariadb-dump`-ot használja, ha van.
 - **A webes PHP (OPcache) a régi kiadás kódját tartja meg** a `current` átfordítása után is (a parancssor már az újat látja) → a telepítő egy egyszer használatos, véletlen nevű szkripttel üríti a gyorsítótárat (`OPcache ürítése: ok` a naplóban). Ha nem `ok`, kézzel: lásd a Visszagörgetés alatti parancsot.
+- **Képfeltöltés mérete**: a médiatár képenként 10 MB-ot fogad el, ehhez a cPanel → *MultiPHP INI Editor*-ban (ea-php84) `upload_max_filesize = 10M` és `post_max_size = 64M` kell (a feltöltőoldalon egyszerre 10 kép), `memory_limit` legalább 256M (a 24 MP-es kép feldolgozásához).
 - Az `activate-release.sh` hibánál kiírja a sor számát és a parancsot (`HIBA a(z) N. sorban: …`).
 
 ## Biztonság

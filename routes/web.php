@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ImageUploadController;
 use App\Http\Controllers\LandingPreviewController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\SubmissionController;
@@ -50,6 +51,15 @@ Route::withoutMiddleware([
     Route::post('/leiratkozas/{submission}', [UnsubscribeController::class, 'store'])
         ->middleware(['signed', 'throttle:submissions'])
         ->whereNumber('submission');
+
+    // Képfeltöltő oldal Claude-tól kért, aláírt, lejáró linkkel (kep_feltolto_link).
+    Route::get('/kepfeltoltes/{user}', [ImageUploadController::class, 'show'])
+        ->middleware('signed')
+        ->whereNumber('user')
+        ->name('images.upload');
+    Route::post('/kepfeltoltes/{user}', [ImageUploadController::class, 'store'])
+        ->middleware(['signed', 'throttle:30,60'])
+        ->whereNumber('user');
 
     Route::fallback(PageController::class);
 });
