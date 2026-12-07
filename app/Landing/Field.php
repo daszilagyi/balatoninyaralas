@@ -40,6 +40,9 @@ final readonly class Field
     /** Több választás előre adott értékek közül (címkék): értékek listája, ismétlés nélkül. */
     public const Choices = 'choices';
 
+    /** Gépi azonosítók listája (pl. kvízválaszok vagy katalógustételek kulcsai). */
+    public const Keys = 'keys';
+
     /**
      * @param  list<string>  $options  Choice: a megengedett értékek.
      * @param  array<string, Field>  $item  List: egy elem mezői.
@@ -95,6 +98,11 @@ final readonly class Field
         return new self(self::Choices, $label, $required, options: $options, maxItems: count($options));
     }
 
+    public static function keys(string $label, int $maxItems, bool $required = false): self
+    {
+        return new self(self::Keys, $label, $required, maxItems: $maxItems);
+    }
+
     public static function link(string $label, bool $required = false): self
     {
         return new self(self::Link, $label, $required);
@@ -123,7 +131,7 @@ final readonly class Field
     public function isEmpty(mixed $value): bool
     {
         return match ($this->type) {
-            self::List, self::Choices => ! is_array($value) || $value === [],
+            self::List, self::Choices, self::Keys => ! is_array($value) || $value === [],
             self::Toggle => false,
             self::Number, self::Image => ! is_int($value),
             self::Rich => trim(html_entity_decode(strip_tags((string) (is_string($value) ? $value : '')))) === '',

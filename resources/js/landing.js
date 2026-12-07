@@ -159,6 +159,67 @@ function setupQuiz(quiz) {
     };
 }
 
+/**
+ * A szerver által kiválasztott eredmény megjelenítése. Csak szövegként (textContent)
+ * és ellenőrzött https-linkként kerül az oldalra; a döntés a szerveré.
+ */
+function showResult(section, result) {
+    if (!section || !result || !result.title) {
+        return false;
+    }
+
+    const slot = (root, name) => root.querySelector(`[data-r="${name}"]`);
+    const fill = (root, name, value) => {
+        const el = slot(root, name);
+        if (!el) {
+            return;
+        }
+        el.textContent = value || '';
+        el.hidden = !value;
+    };
+
+    ['eyebrow', 'title', 'body'].forEach((name) => fill(section, name, result[name]));
+
+    const list = slot(section, 'list');
+    const template = slot(section, 'item');
+    list.replaceChildren();
+    (result.accommodations || []).forEach((item) => {
+        const card = template.content.firstElementChild.cloneNode(true);
+        ['name', 'capacity', 'summary', 'price_info', 'discounts'].forEach((name) => fill(card, name, item[name]));
+
+        const image = slot(card, 'image');
+        if (item.image && typeof item.image.src === 'string') {
+            image.src = item.image.src;
+            image.srcset = item.image.srcset || '';
+            image.width = item.image.width;
+            image.height = item.image.height;
+            image.alt = item.image.alt || '';
+        } else {
+            image.remove();
+        }
+
+        const booking = slot(card, 'booking');
+        if (typeof item.booking_url === 'string' && item.booking_url.startsWith('https://') && result.booking_label) {
+            booking.href = item.booking_url;
+            booking.textContent = result.booking_label;
+            booking.addEventListener('click', () => track('offer_click', { accommodation: item.key }));
+        } else {
+            booking.parentElement.remove();
+        }
+
+        list.append(card);
+    });
+    fill(section, 'accommodations_title', list.children.length ? result.accommodations_title : '');
+    list.hidden = !list.children.length;
+
+    section.hidden = false;
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    track('result_shown', { result: result.key });
+
+    return true;
+}
+
 function setupForm(form, quiz) {
     const panel = form.closest('[data-form-panel]');
     const success = panel?.parentElement.querySelector('[data-form-success]');
@@ -225,11 +286,14 @@ function setupForm(form, quiz) {
             });
 
             if (response.ok) {
+                const body = await response.json().catch(() => ({}));
                 track('lead', { callback_request: form.elements.callback?.checked === true });
                 quiz?.clear();
                 panel.hidden = true;
                 success.classList.remove('hidden');
-                success.focus();
+                if (!showResult(document.querySelector('[data-result]'), body.result)) {
+                    success.focus();
+                }
 
                 return;
             }

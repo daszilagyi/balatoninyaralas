@@ -40,12 +40,13 @@ class SubmissionController extends Controller
         }
 
         if ($request->expectsJson()) {
-            return response()->json(['ok' => true]);
+            return response()->json(['ok' => true, 'result' => $store->result]);
         }
 
         return response()->view('landing.submitted', [
             'locale' => $locale,
             'messages' => [],
+            'result' => $store->result,
             'back' => $request->headers->get('referer'),
         ]);
     }

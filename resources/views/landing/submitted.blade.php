@@ -14,6 +14,9 @@
         @if ($messages === [])
             <h1 class="text-2xl font-bold">{{ __('Köszönjük, megkaptuk!') }}</h1>
             <p class="mt-3">{{ __('Hamarosan jelentkezünk a megadott e-mail-címen.') }}</p>
+            @if (! empty($result ?? null))
+                <x-landing.result-card :result="$result" />
+            @endif
         @else
             <h1 class="text-2xl font-bold">{{ __('Valami hiányzik') }}</h1>
             <ul class="mt-4 list-disc space-y-1 pl-6">

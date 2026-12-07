@@ -179,6 +179,11 @@ class LandingForm
             Field::Choice => Select::make($name)
                 ->options(array_combine($field->options, $field->options))
                 ->default($field->default),
+            Field::Choices => Select::make($name)
+                ->multiple()
+                ->options(array_combine($field->options, $field->options)),
+            Field::Keys => TagsInput::make($name)
+                ->helperText('Gépi kulcsok (kisbetű, szám, aláhúzás), pl. kvízválaszok vagy katalógustételek kulcsai.'),
             Field::Link => TextInput::make($name)
                 ->helperText('Oldalon belüli blokk (pl. #offer, #faq), vagy https-cím ezekre az oldalakra: '.implode(', ', config('site.allowed_link_hosts')).'.'),
             Field::Toggle => Toggle::make($name)->default($field->default),

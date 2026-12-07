@@ -258,6 +258,16 @@ final class LandingSchema
             }
         }
 
+        // Blokkok közötti szabályok (pl. az eredmény feltételei a kvíz kulcsaira hivatkoznak).
+        foreach ($blocks as $index => $block) {
+            $class = is_array($block) ? BlockRegistry::find($block['type'] ?? null) : null;
+            if ($class !== null && is_array($block['data'] ?? null)) {
+                foreach ($class::crossErrors($block['data'], $blocks) as $key => $message) {
+                    $blockLevel["blocks.{$index}.{$key}"] ??= self::where($index, $class).": {$message}";
+                }
+            }
+        }
+
         return $errors + $blockLevel;
     }
 
@@ -362,6 +372,21 @@ final class LandingSchema
                 return $unknown === []
                     ? null
                     : 'ismeretlen érték: '.implode(', ', $unknown).'. Választható: '.implode(', ', $field->options).'.';
+
+            case Field::Keys:
+                if (! is_array($value) || ! array_is_list($value)) {
+                    return 'kulcsok listáját kell megadni, pl. ["kisgyerek", "iskolas"].';
+                }
+                if (count($value) > $field->maxItems) {
+                    return "legfeljebb {$field->maxItems} elem lehet (most ".count($value).').';
+                }
+                foreach ($value as $item) {
+                    if (! is_string($item) || ! preg_match('/^[a-z][a-z0-9_]{0,59}$/', $item)) {
+                        return 'minden elem gépi kulcs legyen (kisbetű, szám, aláhúzás).';
+                    }
+                }
+
+                return null;
 
             case Field::Toggle:
                 return is_bool($value) ? null : 'igen (true) vagy nem (false) lehet.';
@@ -593,7 +618,7 @@ final class LandingSchema
 
     private static function clean(Field $field, mixed $value): mixed
     {
-        if ($field->type === Field::Choices) {
+        if ($field->type === Field::Choices || $field->type === Field::Keys) {
             return is_array($value) && array_is_list($value)
                 ? array_values(array_unique(array_map(fn (mixed $item) => is_string($item) ? trim($item) : $item, $value), SORT_REGULAR))
                 : $value;

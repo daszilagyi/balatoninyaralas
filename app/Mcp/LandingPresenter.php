@@ -2,6 +2,7 @@
 
 namespace App\Mcp;
 
+use App\Landing\Blocks\ResultBlock;
 use App\Models\Landing;
 use App\Support\Site;
 
@@ -51,8 +52,12 @@ final class LandingPresenter
             ];
         }
 
+        $result = collect($data['blocks'] ?? [])->first(fn (mixed $block) => is_array($block) && ($block['type'] ?? null) === 'result');
+        $hidden = $result === null ? [] : ResultBlock::hiddenAccommodations(is_array($result['data'] ?? null) ? $result['data'] : []);
+
         return [
             'nyelvek' => $languages,
+            'figyelmeztetes' => $hidden === [] ? null : 'Ezeket a szállásokat az eredmény nem mutatja meg, mert nincsenek jóváhagyva vagy ki vannak kapcsolva a katalógusban: '.implode(', ', $hidden).'.',
             'megjegyzes' => 'Az előnézeti linkek '.Landing::PREVIEW_DAYS.' napig érvényesek. Élesben csak a teljes nyelvek jelennek meg; a magyar kötelező a publikáláshoz.',
         ];
     }
