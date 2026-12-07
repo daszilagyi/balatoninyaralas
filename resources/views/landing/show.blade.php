@@ -8,6 +8,7 @@
     :noindex="$noindex"
     :theme-css="$themeCss"
     :brand="$brand"
+    :preview="$preview ?? false"
 >
     @foreach ($blocks as $block)
         @include($block['view'], ['anchor' => $block['anchor'], 'text' => $block['text'], 'data' => $block['data']])

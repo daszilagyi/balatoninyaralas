@@ -385,6 +385,11 @@ final class LandingSchema
             }
 
             $values[$name] = self::clean($field, $values[$name]);
+
+            // Üres mező nem tárolódik: ugyanaz a JSON, akár Claude, akár az admin mentette.
+            if ($values[$name] === null || $values[$name] === []) {
+                unset($values[$name]);
+            }
         }
 
         return $values;

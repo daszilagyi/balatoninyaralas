@@ -4,7 +4,6 @@ namespace App\Filament\Resources\Pages\RelationManagers;
 
 use App\Actions\RestoreRevision;
 use App\Enums\ActorType;
-use App\Filament\Resources\Pages\PageResource;
 use App\Models\Revision;
 use App\Support\Actor;
 use Filament\Actions\Action;
@@ -17,7 +16,7 @@ use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\On;
 
 /**
- * Verziólista: bármely verzió visszatölthető a munkapéldányba.
+ * Verziólista (oldalaknál és landingeknél): bármely verzió visszatölthető a munkapéldányba.
  */
 class RevisionsRelationManager extends RelationManager
 {
@@ -69,11 +68,12 @@ class RevisionsRelationManager extends RelationManager
                     ->requiresConfirmation()
                     ->modalDescription('Ez a verzió a munkapéldányba töltődik. Az élő oldal nem változik, amíg nem publikálod.')
                     ->action(function (Revision $record) {
-                        $page = app(RestoreRevision::class)->handle($record, Actor::user(auth()->user()));
+                        $content = app(RestoreRevision::class)->handle($record, Actor::user(auth()->user()));
 
                         Notification::make()->success()->title('Verzió visszatöltve a munkapéldányba')->send();
 
-                        $this->redirect(PageResource::getUrl('edit', ['record' => $page]));
+                        // Oldalaknál és landingeknél is: vissza a saját szerkesztőoldalra.
+                        $this->redirect($this->getPageClass()::getUrl(['record' => $content]));
                     }),
             ])
             ->paginated([10, 25, 50]);
