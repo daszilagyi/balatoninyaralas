@@ -38,5 +38,15 @@
     "Valami hiányzik": "Something is missing",
     "Köszönjük, megkaptuk!": "Thank you, we have received it!",
     "Hamarosan jelentkezünk a megadott e-mail-címen.": "We will get back to you soon at the email address you provided.",
-    "Vissza az oldalra": "Back to the page"
+    "Vissza az oldalra": "Back to the page",
+    "Kedves :name!": "Dear :name,",
+    "Amit megadtál:": "Your answers:",
+    "Üdvözlettel:": "Best regards,",
+    "Ezt a levelet azért kaptad, mert kitöltötted az űrlapunkat.": "You are receiving this email because you filled in our form.",
+    "Adatkezelő: :controller.": "Data controller: :controller.",
+    "Leiratkozás az ajánlatokról": "Unsubscribe from offers",
+    "Leiratkoztál": "You have unsubscribed",
+    "Többé nem küldünk neked ajánlatokat és újdonságokat (:brand). A már kért ajánlatodat ettől függetlenül megkapod.": "We will no longer send you offers and news (:brand). You will still receive the offer you requested.",
+    "Biztosan nem kérsz több ajánlatot és újdonságot (:brand) e-mailben?": "Are you sure you no longer want to receive offers and news (:brand) by email?",
+    "Igen, leiratkozom": "Yes, unsubscribe me"
 }

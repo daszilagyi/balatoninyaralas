@@ -9,7 +9,6 @@ use App\Models\LandingSubmission;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
@@ -26,21 +25,6 @@ function quizErrors(array $data): array
     }
 
     return [];
-}
-
-/**
- * @param  array<string, mixed>  $payload
- */
-function submitLead(Landing $landing, array $payload, bool $json = true, ?string $origin = 'default'): TestResponse
-{
-    $test = test();
-    if ($origin !== null) {
-        $test->withHeader('Origin', $origin === 'default' ? rtrim(config('app.url'), '/') : $origin);
-    }
-
-    return $json
-        ? $test->postJson("/kuldes/{$landing->id}", $payload)
-        : $test->post("/kuldes/{$landing->id}", $payload);
 }
 
 describe('kvíz és űrlap a sémában', function () {

@@ -15,10 +15,13 @@ class LandingSubmissionFactory extends Factory
 
     public function definition(): array
     {
+        $email = fake()->unique()->safeEmail();
+
         return [
             'locale' => 'hu',
             'name' => fake()->firstName(),
-            'email' => fake()->safeEmail(),
+            'email' => $email,
+            'email_hash' => LandingSubmission::emailHash($email),
             'answers' => [],
             'consents' => [
                 'privacy' => ['at' => now()->toIso8601String(), 'version' => config('site.consent_version')],
@@ -27,6 +30,20 @@ class LandingSubmissionFactory extends Factory
             'status' => LeadStatus::New,
             'is_test' => false,
         ];
+    }
+
+    /** Marketing-hozzájárulással, a megadott címmel (a hash is ehhez készül). */
+    public function marketing(?string $email = null): static
+    {
+        return $this->state(function (array $attributes) use ($email) {
+            $email ??= $attributes['email'];
+
+            return [
+                'email' => $email,
+                'email_hash' => LandingSubmission::emailHash($email),
+                'consents' => ['privacy' => $attributes['consents']['privacy'], 'marketing' => ['at' => now()->toIso8601String(), 'version' => config('site.consent_version')]],
+            ];
+        });
     }
 
     public function test(): static

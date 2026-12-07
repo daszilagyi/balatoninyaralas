@@ -26,8 +26,41 @@ final class LandingSchema
         'language_switcher' => true,
     ];
 
+    /** Lead-értesítés címzettjei (settings.lead_recipients) legfeljebb ennyien. */
+    public const MAX_LEAD_RECIPIENTS = 5;
+
     /** @var list<string> */
     private const BLOCK_KEYS = ['type', 'data', 'text'];
+
+    /**
+     * Beállítások rendbetétele: a lead-címzettek kisbetűsítve, ismétlés nélkül;
+     * üres lista → a kulcs elmarad (a márka alapértelmezett címzettjei érvényesek).
+     */
+    public static function prepareSettings(mixed $settings): mixed
+    {
+        if (! is_array($settings) || ! array_key_exists('lead_recipients', $settings)) {
+            return $settings;
+        }
+
+        $recipients = $settings['lead_recipients'];
+        if (is_string($recipients)) {
+            $recipients = preg_split('/[\s,;]+/', $recipients);
+        }
+        if (is_array($recipients) && array_is_list($recipients)) {
+            $recipients = array_values(array_unique(array_filter(array_map(
+                fn (mixed $email) => is_string($email) ? mb_strtolower(trim($email)) : $email,
+                $recipients,
+            ), fn (mixed $email) => $email !== '' && $email !== null)));
+        }
+
+        if ($recipients === []) {
+            unset($settings['lead_recipients']);
+        } else {
+            $settings['lead_recipients'] = $recipients;
+        }
+
+        return $settings;
+    }
 
     /**
      * Szóközök, sortörések rendbetétele, üres szöveg → null, alapértékek.
@@ -484,10 +517,36 @@ final class LandingSchema
 
         $errors = [];
         foreach ($settings as $key => $value) {
-            if (! array_key_exists($key, self::SETTINGS)) {
-                $errors["settings.{$key}"] = "Ismeretlen beállítás: „{$key}”. Lehetséges: ".implode(', ', array_keys(self::SETTINGS)).'.';
+            if ($key === 'lead_recipients') {
+                $errors += self::recipientErrors($value);
+            } elseif (! array_key_exists($key, self::SETTINGS)) {
+                $errors["settings.{$key}"] = "Ismeretlen beállítás: „{$key}”. Lehetséges: ".implode(', ', [...array_keys(self::SETTINGS), 'lead_recipients']).'.';
             } elseif (! is_bool($value)) {
                 $errors["settings.{$key}"] = "A(z) „{$key}” beállítás igen (true) vagy nem (false) lehet.";
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Lead-címzettek: e-mail-címek listája (üres = a márka alapértelmezett címzettjei).
+     *
+     * @return array<string, string>
+     */
+    private static function recipientErrors(mixed $recipients): array
+    {
+        if (! is_array($recipients) || ! array_is_list($recipients)) {
+            return ['settings.lead_recipients' => 'A lead-címzetteket e-mail-címek listájaként kell megadni.'];
+        }
+        if (count($recipients) > self::MAX_LEAD_RECIPIENTS) {
+            return ['settings.lead_recipients' => 'Legfeljebb '.self::MAX_LEAD_RECIPIENTS.' lead-címzett adható meg.'];
+        }
+
+        $errors = [];
+        foreach ($recipients as $index => $email) {
+            if (! is_string($email) || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                $errors["settings.lead_recipients.{$index}"] = 'A(z) '.($index + 1).'. lead-címzett nem érvényes e-mail-cím'.(is_string($email) ? ": „{$email}”." : '.');
             }
         }
 

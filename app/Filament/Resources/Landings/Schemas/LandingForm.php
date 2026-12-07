@@ -15,6 +15,7 @@ use Filament\Forms\Components\Field as FormField;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -79,6 +80,13 @@ class LandingForm
                         Toggle::make('settings.language_switcher')
                             ->label('Nyelvváltó megjelenítése')
                             ->default(LandingSchema::SETTINGS['language_switcher']),
+                        TagsInput::make('settings.lead_recipients')
+                            ->label('Lead-értesítés címzettjei')
+                            ->placeholder('nev@pelda.hu')
+                            ->splitKeys(['Enter', ',', ' '])
+                            ->nestedRecursiveRules(['email'])
+                            ->helperText('Ők kapnak e-mailt minden új kitöltésről. Ha üres, a márka alapértelmezett címzettjei.')
+                            ->columnSpanFull(),
                     ]),
             ]);
     }
