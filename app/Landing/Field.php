@@ -37,6 +37,9 @@ final readonly class Field
     /** Kép a médiatárból (az azonosítója); az alt szöveg a képnél, nyelvenként. */
     public const Image = 'image';
 
+    /** Több választás előre adott értékek közül (címkék): értékek listája, ismétlés nélkül. */
+    public const Choices = 'choices';
+
     /**
      * @param  list<string>  $options  Choice: a megengedett értékek.
      * @param  array<string, Field>  $item  List: egy elem mezői.
@@ -84,6 +87,14 @@ final readonly class Field
         return new self(self::Choice, $label, options: $options, default: $default);
     }
 
+    /**
+     * @param  list<string>  $options
+     */
+    public static function choices(string $label, array $options, bool $required = false): self
+    {
+        return new self(self::Choices, $label, $required, options: $options, maxItems: count($options));
+    }
+
     public static function link(string $label, bool $required = false): self
     {
         return new self(self::Link, $label, $required);
@@ -99,9 +110,9 @@ final readonly class Field
         return new self(self::Key, $label, true, 40);
     }
 
-    public static function number(string $label, int $min, int $max, ?int $default = null): self
+    public static function number(string $label, int $min, int $max, ?int $default = null, bool $required = false): self
     {
-        return new self(self::Number, $label, max: $max, minItems: $min, default: $default);
+        return new self(self::Number, $label, $required, max: $max, minItems: $min, default: $default);
     }
 
     public static function image(string $label, bool $required = false): self
@@ -112,7 +123,7 @@ final readonly class Field
     public function isEmpty(mixed $value): bool
     {
         return match ($this->type) {
-            self::List => ! is_array($value) || $value === [],
+            self::List, self::Choices => ! is_array($value) || $value === [],
             self::Toggle => false,
             self::Number, self::Image => ! is_int($value),
             self::Rich => trim(html_entity_decode(strip_tags((string) (is_string($value) ? $value : '')))) === '',

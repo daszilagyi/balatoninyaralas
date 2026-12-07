@@ -353,6 +353,16 @@ final class LandingSchema
                     ? null
                     : 'választható értékek: '.implode(', ', $field->options).'.';
 
+            case Field::Choices:
+                if (! is_array($value) || ! array_is_list($value)) {
+                    return 'értékek listáját kell megadni, pl. ["'.($field->options[0] ?? 'ertek').'"].';
+                }
+                $unknown = array_diff(array_map(fn (mixed $item) => is_string($item) ? $item : '?', $value), $field->options);
+
+                return $unknown === []
+                    ? null
+                    : 'ismeretlen érték: '.implode(', ', $unknown).'. Választható: '.implode(', ', $field->options).'.';
+
             case Field::Toggle:
                 return is_bool($value) ? null : 'igen (true) vagy nem (false) lehet.';
 
@@ -430,6 +440,49 @@ final class LandingSchema
         return $allowed
             ? null
             : 'csak oldalon belüli horgony (pl. #offer) vagy https-cím lehet ezekre az oldalakra: '.implode(', ', $hosts).'.';
+    }
+
+    /**
+     * Mezőkészlet ellenőrzése más szerkezetekhez is (pl. katalógustétel): szerkezeti hibák.
+     *
+     * @param  array<string, Field>  $fields
+     * @return array<string, string>
+     */
+    public static function validateFields(array $fields, mixed $values, string $prefix, string $where): array
+    {
+        return self::fieldsErrors($fields, $values, $prefix, $where, []);
+    }
+
+    /**
+     * @param  array<string, Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, string>
+     */
+    public static function missingValues(array $fields, array $values, string $prefix, string $where): array
+    {
+        return self::missingFields($fields, $values, $prefix, $where);
+    }
+
+    /**
+     * @param  array<string, Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    public static function cleanValues(array $fields, array $values): array
+    {
+        return self::cleanFields($fields, $values);
+    }
+
+    /**
+     * Képazonosítók egy mezőkészletben.
+     *
+     * @param  array<string, Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, array{id: int, where: string}>
+     */
+    public static function imagesIn(array $fields, array $values, string $prefix, string $where): array
+    {
+        return self::imagePaths($fields, $values, $prefix, $where);
     }
 
     /**
@@ -540,6 +593,12 @@ final class LandingSchema
 
     private static function clean(Field $field, mixed $value): mixed
     {
+        if ($field->type === Field::Choices) {
+            return is_array($value) && array_is_list($value)
+                ? array_values(array_unique(array_map(fn (mixed $item) => is_string($item) ? trim($item) : $item, $value), SORT_REGULAR))
+                : $value;
+        }
+
         if ($field->type === Field::List) {
             if (! is_array($value) || ! array_is_list($value)) {
                 return $value;

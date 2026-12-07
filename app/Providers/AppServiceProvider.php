@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\CatalogItem;
 use App\Models\Image;
 use App\Models\Landing;
 use App\Models\LandingSubmission;
@@ -40,6 +41,7 @@ class AppServiceProvider extends ServiceProvider
             'landing' => Landing::class,
             'landing_submission' => LandingSubmission::class,
             'image' => Image::class,
+            'catalog_item' => CatalogItem::class,
             'user' => User::class,
         ]);
 
