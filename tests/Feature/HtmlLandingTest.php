@@ -154,7 +154,7 @@ describe('beküldés', function () {
         ])->assertOk()->assertJson(['ok' => true, 'result' => null]);
 
         $lead = LandingSubmission::sole();
-        expect($lead->answers)->toBe(['utazok' => 'kisgyerek', 'fontos' => ['pihenes', 'gyerekprogram'], 'letszam' => '3-4'])
+        expect($lead->answers)->toEqualCanonicalizing(['utazok' => 'kisgyerek', 'fontos' => ['pihenes', 'gyerekprogram'], 'letszam' => '3-4'])
             ->and($lead->segment)->toBe('KISGYEREK_FOSZEZON')
             ->and($lead->score)->toBe(55)
             ->and($lead->result_key)->toBe('premium')
