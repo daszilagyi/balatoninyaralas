@@ -13,6 +13,7 @@ use App\Landing\Blocks\GalleryBlock;
 use App\Landing\Blocks\HeroBlock;
 use App\Landing\Blocks\OfferBlock;
 use App\Landing\Blocks\QuizBlock;
+use App\Landing\Blocks\ResultBlock;
 use App\Landing\Blocks\TextBlock;
 
 /**
@@ -32,6 +33,7 @@ final class BlockRegistry
         OfferBlock::class,
         QuizBlock::class,
         FormBlock::class,
+        ResultBlock::class,
         CtaBlock::class,
     ];
 

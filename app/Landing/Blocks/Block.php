@@ -77,6 +77,18 @@ abstract class Block
     }
 
     /**
+     * Más blokkokra (vagy a katalógusra) hivatkozó szerkezeti hibák. Mentést akadályoz.
+     *
+     * @param  array<string, mixed>  $data  A blokk adatai.
+     * @param  list<mixed>  $blocks  Az oldal összes blokkja.
+     * @return array<string, string>
+     */
+    public static function crossErrors(array $data, array $blocks): array
+    {
+        return [];
+    }
+
+    /**
      * Gombos blokkoknál: felirat cél nélkül, vagy cél felirat nélkül nem teljes.
      *
      * @param  array<string, mixed>  $data

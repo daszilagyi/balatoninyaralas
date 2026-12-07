@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\RevisionEvent;
 use App\Landing\Blocks\FormBlock;
 use App\Landing\Blocks\QuizBlock;
+use App\Landing\ResultPayload;
 use App\Models\Landing;
 use App\Models\LandingSubmission;
 use Illuminate\Support\Arr;
@@ -25,6 +26,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class StoreSubmission
 {
     public function __construct(private SendSubmissionMails $sendMails) {}
+
+    /** @var array<string, mixed>|null Az utolsó kitöltés eredménye a látogatónak (ResultPayload), ha az oldalon van eredményblokk. */
+    public ?array $result = null;
 
     public const UTM_FIELDS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 
@@ -75,6 +79,10 @@ class StoreSubmission
             App::setLocale($previous);
         }
 
+        // Szabálymotor: a szerver dönt az eredményről és az ajánlott szállásról.
+        $evaluated = ResultPayload::evaluate($data, $valid['answers'] ?? []);
+        $this->result = $evaluated === null ? null : ResultPayload::build($evaluated['block'], $evaluated['outcome'], $locale);
+
         $consentAt = now()->toIso8601String();
         $version = (string) config('site.consent_version');
 
@@ -96,6 +104,7 @@ class StoreSubmission
                     : null,
             ],
             'callback_requested' => ($form['data']['callback'] ?? false) && ($valid['callback'] ?? false),
+            'result_key' => $evaluated['outcome']['key'] ?? null,
             'utm' => array_filter(Arr::only($valid, self::UTM_FIELDS), fn ($value) => filled($value)) ?: null,
             'is_test' => $isTest,
         ])->save();

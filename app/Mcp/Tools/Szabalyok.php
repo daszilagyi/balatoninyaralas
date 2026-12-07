@@ -71,6 +71,7 @@ class Szabalyok extends McpTool
                 'toggle' => 'true vagy false.',
                 'key' => 'Gépi azonosító (pl. utazok, kisgyerek_0_6): kisbetű, szám, aláhúzás. Publikálás után ne változtasd, mert a válaszok ezzel tárolódnak.',
                 'number' => 'Egész szám a min és max között.',
+                'keys' => 'Gépi kulcsok listája (pl. kvízválaszok vagy katalógustételek kulcsai), pl. ["kisgyerek", "iskolas"].',
                 'choices' => 'Több érték az options-ben felsoroltak közül, listaként (pl. ["kisgyerek", "par"]).',
                 'image' => 'Kép azonosítója a médiatárból (szám, kep_id). Meglévő képek: kepek_listaja; új kép webcímről: kep_feltoltes; a felhasználó saját gépéről vagy telefonjáról: kep_feltolto_link. A kép leírását (alt szöveg) a képnél kell megadni a landing minden nyelvén (kep_feltoltes / kep_modositas), különben az a nyelv nem teljes.',
             ],
