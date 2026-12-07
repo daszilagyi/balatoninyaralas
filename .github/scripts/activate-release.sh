@@ -131,6 +131,21 @@ ln -sfn "$NEW" current.tmp
 mv -Tf current.tmp current
 echo "Aktív kiadás: $RELEASE"
 
+# --- A webes PHP kód-gyorsítótárának (OPcache) ürítése ---------------------
+# A tárhely PHP-folyamatai a lefordított kódot a régi kiadás útvonalával tartják
+# meg, így a current átfordítását nem veszik észre (2026-12-07: napokig a régi
+# kiadás futott). Egy véletlen nevű, egyszer használatos szkript a weben keresztül
+# üríti a gyorsítótárat, majd azonnal törlődik.
+APP_URL="$(grep -E '^APP_URL=' "$SHARED/.env" | tail -n1 | cut -d= -f2- | tr -d '"'"'"' \r')"
+RESET_FILE="opcache-$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n').php"
+printf '%s' '<?php echo function_exists("opcache_reset") && opcache_reset() ? "ok" : "nincs"; clearstatcache(true);' > "$NEW/public/$RESET_FILE"
+RESET_RESULT="$(curl -fsS --max-time 20 "$APP_URL/$RESET_FILE" 2>/dev/null || echo "sikertelen")"
+rm -f "$NEW/public/$RESET_FILE"
+echo "OPcache ürítése: $RESET_RESULT"
+if [ "$RESET_RESULT" != "ok" ]; then
+    echo "::warning::A webes PHP gyorsítótára nem ürült; a régi kiadás futhat tovább. Kézi ürítés: docs/telepites.md"
+fi
+
 # A sor-feldolgozó a következő cron-futásnál már az új kódot tölti be.
 "$PHP" current/artisan queue:restart >/dev/null || true
 
