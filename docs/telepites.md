@@ -226,6 +226,15 @@ ls releases/                       # az előző kiadás neve
 ln -sfn releases/<előző> current.tmp && mv -Tf current.tmp current
 ```
 
+Utána a webes PHP gyorsítótárát is üríteni kell (különben a régi kód fut tovább):
+
+```bash
+cd ~/balatoninyaralas/current/public
+echo '<?php echo opcache_reset() ? "ok" : "nem"; clearstatcache(true);' > ures-cache.php
+curl -s https://mybalatonholiday.com/ures-cache.php; echo
+rm ures-cache.php
+```
+
 Ha az adatbázist is vissza kell állítani (a migráció előtti mentésből):
 
 ```bash
@@ -240,6 +249,7 @@ Az első telepítéskor derültek ki; a telepítő már kezeli őket:
 - **Nincs `/dev/fd`** → a szerveren futó scriptben nem használható process substitution (`< <(...)`).
 - A PHP `symlink()` megbízhatatlan → a `public/storage` linket a script `ln`-nel készíti, nem `artisan storage:link`-kel.
 - A `mysqldump` név elavult → a mentés a `mariadb-dump`-ot használja, ha van.
+- **A webes PHP (OPcache) a régi kiadás kódját tartja meg** a `current` átfordítása után is (a parancssor már az újat látja) → a telepítő egy egyszer használatos, véletlen nevű szkripttel üríti a gyorsítótárat (`OPcache ürítése: ok` a naplóban). Ha nem `ok`, kézzel: lásd a Visszagörgetés alatti parancsot.
 - Az `activate-release.sh` hibánál kiírja a sor számát és a parancsot (`HIBA a(z) N. sorban: …`).
 
 ## Biztonság
