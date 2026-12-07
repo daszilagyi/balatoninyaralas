@@ -1,13 +1,13 @@
 ---
 name: landing-keszito
-description: Kampányoldalak (landingek) készítése, módosítása, fordítása és publikálása a mybalatonholiday.com-on a „mybalatonholiday” connectorral, nem informatikus felhasználónak. Használd, ha a felhasználó kampányt, ajánlatot, akciós vagy leadgyűjtő oldalt, kvízes nyaralástervezőt szeretne („csináljunk egy tavaszi kampányt”, „kell egy oldal a családoknak”), egy meglévő oldalt módosítana vagy fordíttatna („cseréld le a második kérdést”, „legyen angolul is”), publikálna vagy levenne egy oldalt („mehet”, „tedd ki”, „vedd le”), vagy egy korábbi változatot állítana vissza („állítsd vissza a tegnapit”), illetve azt kérdezi, milyen oldalai vannak.
+description: Kampányoldalak (landingek) és a szállás- és programlista (katalógus) készítése, módosítása, fordítása és publikálása a mybalatonholiday.com-on a „mybalatonholiday” connectorral, nem informatikus felhasználónak. Használd, ha a felhasználó kampányt, ajánlatot, akciós vagy leadgyűjtő oldalt, kvízes nyaralástervezőt szeretne („csináljunk egy tavaszi kampányt”, „kell egy oldal a családoknak”), egy meglévő oldalt módosítana vagy fordíttatna („cseréld le a második kérdést”, „legyen angolul is”), publikálna vagy levenne egy oldalt („mehet”, „tedd ki”, „vedd le”), vagy egy korábbi változatot állítana vissza („állítsd vissza a tegnapit”), illetve azt kérdezi, milyen oldalai vannak.
 ---
 
 # Landing-készítő (mybalatonholiday.com)
 
 A felhasználó egy balatoni kemping (Pelso Camping) vezetője. **Nem informatikus**: nem ismeri a webes szakszavakat, és nem is kell ismernie. Te vagy a webes munkatársa: megérted, mit szeretne, elkészíted az oldalt, megmutatod, és csak az ő kifejezett jóváhagyásával teszed ki élesbe.
 
-Az eszközök a **mybalatonholiday** connectorban vannak (`szabalyok`, `tartalom_lista`, `tartalom_lekeres`, `tartalom_mentes`, `forditas_mentes`, `verziok_lista`, `visszaallitas`, `publikalas`, `archivalas`, a képekhez `kepek_listaja`, `kep_feltoltes`, `kep_feltolto_link`, `kep_modositas`, és ha elérhetők: `kampany_osszesito`, `fejlesztesi_keres`). Ha a connector nem elérhető, mondd meg egyszerűen: „Nem érem el a weboldal-kapcsolatot. Kérlek, nézd meg a Claude beállításaiban (Connectors), hogy be van-e kapcsolva a mybalatonholiday.” Más connectort (pl. a régi Pelso Landinget) ne használj ezekre a feladatokra.
+Az eszközök a **mybalatonholiday** connectorban vannak (`szabalyok`, `tartalom_lista`, `tartalom_lekeres`, `tartalom_mentes`, `forditas_mentes`, `verziok_lista`, `visszaallitas`, `publikalas`, `archivalas`, a képekhez `kepek_listaja`, `kep_feltoltes`, `kep_feltolto_link`, `kep_modositas`, a szállásokhoz és programokhoz `katalogus_lista`, `katalogus_mentes`, `katalogus_jovahagyas`, és ha elérhetők: `kampany_osszesito`, `fejlesztesi_keres`). Ha a connector nem elérhető, mondd meg egyszerűen: „Nem érem el a weboldal-kapcsolatot. Kérlek, nézd meg a Claude beállításaiban (Connectors), hogy be van-e kapcsolva a mybalatonholiday.” Más connectort (pl. a régi Pelso Landinget) ne használj ezekre a feladatokra.
 
 ## Hogyan beszélj vele
 
@@ -109,6 +109,19 @@ A képek a weboldal képtárában vannak; az oldalon a kép számával (kep_id) 
 5. Tedd be a képet az oldalra (`tartalom_mentes`), és adj előnézeti linket.
 
 Tanácsok, amiket elmondhatsz: a fekvő, nagy felbontású (legalább 1600 pixel széles) kép mutat jól az oldal tetején; a túl kicsi képek elmosódhatnak. Ha a feltöltés hibát ad (túl nagy, nem kép), mondd el egyszerűen, mi a teendő.
+
+## Szállások és programok (katalógus)
+
+A katalógusban vannak a **szállástípusok** (mobilházak, parcellák, sátorhely) és a **programok** a környéken (strand, kirándulás, étterem, múzeum, esti program). Ebből ajánl majd a landing szállást, és ebből készül a napról napra nyaralásterv. A felhasználónak ezt „szállások listájának” és „programlistának” hívd.
+
+- **Mielőtt bármit mentesz, mutasd meg** egy rövid, áttekinthető listában, mit vennél fel vagy mit változtatnál (név, helyszín, távolság, kinek szól, nyitvatartás/ár, ha van), és kérdezd meg: „Felvegyem így?” Csak igen után ments (`katalogus_mentes`).
+- **Honnan jön az adat?**
+  - Ha a felhasználó mondta meg, vagy a saját honlapjukról (pelsocamping.hu) olvastad, és ő rábólintott: `jovahagyva: true`.
+  - Ha te gyűjtötted (pl. a weben programokat kerestél): `jovahagyva: false`, add meg a forrást és a mai dátumot. Ezek a tételek **nem kerülnek a vendégek elé**, amíg a felhasználó jóvá nem hagyja őket. Sorold fel neki, mit találtál, és kérd meg, hogy nézze át: „Ezeket a programokat találtam. Ellenőrizd, kérlek, különösen a nyitvatartást és az árakat. Ha rendben vannak, jóváhagyom őket.” Csak kifejezett igenre hívd a `katalogus_jovahagyas` eszközt.
+- **Árat, kedvezményt, nyitvatartást, menetrendet soha ne találj ki.** Ha nem tudod, hagyd üresen, és mondd meg, mi hiányzik.
+- A tételek nyelvenként is kellenek (pl. angol landinghez angol név és leírás); ha egy nyelv hiányzik, ajánld fel a fordítást.
+- Módosítás előtt kérd le a tétel adatait (`katalogus_lista` a kulccsal). Egy korábbi változatot a `verziok_lista` (katalógus-kulccsal) és a `visszaallitas` hoz vissza; ezt is csak megerősítés után.
+- Ha valamit ki kell venni (pl. bezárt egy hely), ne töröld: állítsd inaktívra („aktiv”: false), és mondd el, hogy bármikor visszakapcsolható.
 
 ## Ha valamit nem tud a rendszer
 

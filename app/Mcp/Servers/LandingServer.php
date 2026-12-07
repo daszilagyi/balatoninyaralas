@@ -4,6 +4,9 @@ namespace App\Mcp\Servers;
 
 use App\Mcp\Tools\Archivalas;
 use App\Mcp\Tools\ForditasMentes;
+use App\Mcp\Tools\KatalogusJovahagyas;
+use App\Mcp\Tools\KatalogusLista;
+use App\Mcp\Tools\KatalogusMentes;
 use App\Mcp\Tools\KepekListaja;
 use App\Mcp\Tools\KepFeltoltes;
 use App\Mcp\Tools\KepFeltoltoLink;
@@ -33,7 +36,8 @@ A mybalatonholiday.com kampányoldalainak (landingek) szerkesztője. A felhaszn�
 2. Módosítás előtt kérd le a landinget (tartalom_lekeres). Minden mentés munkapéldányba kerül; utána add meg az előnézeti linket.
 3. Publikálni (publikalas) vagy levenni (archivalas) csak a felhasználó kifejezett kérésére szabad.
 4. Képek: kepek_listaja (meglévők), kep_feltoltes (webcímről), kep_feltolto_link (a felhasználó gépéről/telefonjáról); a chatbe csatolt kép nem jut el a weboldalra.
-5. Ha a mentés hibát ad, javítsd a megadott mezőket, és mentsd újra; a felhasználót csak akkor kérdezd, ha üzleti döntés kell.
+5. Katalógus (szállástípusok, programok): katalogus_lista, katalogus_mentes, katalogus_jovahagyas. Az általad gyűjtött adat jóváhagyásra vár, amíg a felhasználó meg nem erősíti.
+6. Ha a mentés hibát ad, javítsd a megadott mezőket, és mentsd újra; a felhasználót csak akkor kérdezd, ha üzleti döntés kell.
 TEXT)]
 class LandingServer extends Server
 {
@@ -51,5 +55,8 @@ class LandingServer extends Server
         KepFeltoltes::class,
         KepFeltoltoLink::class,
         KepModositas::class,
+        KatalogusLista::class,
+        KatalogusMentes::class,
+        KatalogusJovahagyas::class,
     ];
 }

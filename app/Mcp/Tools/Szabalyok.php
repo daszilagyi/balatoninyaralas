@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools;
 
+use App\Catalog\CatalogType;
 use App\Landing\BlockRegistry;
 use App\Landing\LandingSchema;
 use App\Landing\Theme;
@@ -70,9 +71,20 @@ class Szabalyok extends McpTool
                 'toggle' => 'true vagy false.',
                 'key' => 'Gépi azonosító (pl. utazok, kisgyerek_0_6): kisbetű, szám, aláhúzás. Publikálás után ne változtasd, mert a válaszok ezzel tárolódnak.',
                 'number' => 'Egész szám a min és max között.',
+                'choices' => 'Több érték az options-ben felsoroltak közül, listaként (pl. ["kisgyerek", "par"]).',
                 'image' => 'Kép azonosítója a médiatárból (szám, kep_id). Meglévő képek: kepek_listaja; új kép webcímről: kep_feltoltes; a felhasználó saját gépéről vagy telefonjáról: kep_feltolto_link. A kép leírását (alt szöveg) a képnél kell megadni a landing minden nyelvén (kep_feltoltes / kep_modositas), különben az a nyelv nem teljes.',
             ],
             'blokkok' => array_map(fn (string $block) => $block::describe(), BlockRegistry::all()),
+            'katalogus' => [
+                'leiras' => 'Szállástípusok és programok, amelyekre a landingek ajánlata és a nyaralásterv épül. Tétel: {kulcs, tipus, data: {nyelvfüggetlen mezők}, text: {nyelv: {szövegek}}, aktiv, forras, ellenorizve}. Eszközök: katalogus_lista, katalogus_mentes, katalogus_jovahagyas; verziók: verziok_lista katalogus_kulcs-csal.',
+                'szabalyok' => [
+                    'A kulcs stabil gépi azonosító (pl. beachview, tihanyi_apatsag); később ne változtasd, mert a szabályok erre hivatkoznak.',
+                    'A látogató csak az aktív és jóváhagyott tételeket látja; az általad gyűjtött adat a felhasználó jóváhagyásáig rejtve marad.',
+                    'Árat, kedvezményt, nyitvatartást, menetrendet ne találj ki; ha a webről gyűjtöd, add meg a forrást és az ellenőrzés napját.',
+                    'Nincs nyelvi visszaesés: egy tétel csak azokon a nyelveken használható, ahol a kötelező szövegei megvannak.',
+                ],
+                'tipusok' => array_map(fn (CatalogType $type) => $type->describe(), CatalogType::cases()),
+            ],
             'kvizek' => 'A kvíz kérdés- és válaszkulcsai a data.steps alatt vannak; a nyelvenkénti szövegek a text.{nyelv}.steps alatt ugyanabban a sorrendben, ugyanannyi elemmel. Kvízhez mindig kell egy Lead-űrlap (form) blokk is, mert az küldi el a válaszokat.',
             'hangnem' => [
                 'Tegező, barátságos, rövid mondatok; a látogató előnye az első.',
