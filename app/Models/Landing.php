@@ -13,6 +13,7 @@ use Database\Factories\LandingFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /**
@@ -51,6 +52,9 @@ class Landing extends Model implements HasStructuredContent, Publishable
     protected $attributes = [
         'status' => 'draft',
     ];
+
+    /** Az előnézeti link ennyi napig érvényes. */
+    public const PREVIEW_DAYS = 7;
 
     protected function casts(): array
     {
@@ -173,6 +177,18 @@ class Landing extends Model implements HasStructuredContent, Publishable
     public function adminTitle(): string
     {
         return $this->workingCopy()['title'][Site::defaultLocale()] ?? '(cím nélkül)';
+    }
+
+    /**
+     * Aláírt, lejáró előnézeti link a munkapéldányhoz (noindex; később a kitöltés itt tesztmódban fut).
+     */
+    public function previewUrl(string $locale, ?Carbon $expires = null): string
+    {
+        return URL::temporarySignedRoute(
+            'landing.preview',
+            $expires ?? now()->addDays(self::PREVIEW_DAYS),
+            ['landing' => $this->getKey(), 'locale' => $locale],
+        );
     }
 
     /** Beállítás az élő változatból, alapértékkel. */

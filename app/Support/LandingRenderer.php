@@ -17,7 +17,40 @@ class LandingRenderer
 {
     public function __construct(private PageRenderer $pages) {}
 
+    /** Az élő változat (statikus fájl és dinamikus válasz). */
     public function render(Landing $landing, string $locale): string
+    {
+        return $this->view($landing, $locale, [
+            'canonical' => $landing->liveUrl($locale),
+            'alternates' => $this->pages->alternates($landing),
+            'switcher' => $landing->setting('language_switcher') ? $this->pages->switcher($landing, $locale) : [],
+            'noindex' => ! Site::indexable() || $landing->setting('noindex'),
+            'preview' => false,
+        ]);
+    }
+
+    /**
+     * A munkapéldány előnézete: nem élő, noindex, nincs canonical/hreflang.
+     * Csak az adott nyelven teljes munkapéldány jeleníthető meg (lásd LandingPreviewController).
+     */
+    public function preview(Landing $landing, string $locale): string
+    {
+        $draft = new Landing;
+        $draft->applyLiveData($landing->workingCopy());
+
+        return $this->view($draft, $locale, [
+            'canonical' => null,
+            'alternates' => [],
+            'switcher' => [],
+            'noindex' => true,
+            'preview' => true,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function view(Landing $landing, string $locale, array $context): string
     {
         $previous = App::getLocale();
         App::setLocale($locale);
@@ -30,13 +63,10 @@ class LandingRenderer
                 'locale' => $locale,
                 'title' => (string) $landing->title[$locale],
                 'metaDescription' => $this->metaDescription($landing, $blocks, $locale),
-                'canonical' => $landing->liveUrl($locale),
-                'alternates' => $this->pages->alternates($landing),
-                'switcher' => $landing->setting('language_switcher') ? $this->pages->switcher($landing, $locale) : [],
-                'noindex' => ! Site::indexable() || $landing->setting('noindex'),
                 'themeCss' => Theme::css($landing->theme ?? []),
                 'brand' => config('site.brands.'.$landing->brand, []),
                 'blocks' => $blocks,
+                ...$context,
             ])->render();
         } finally {
             App::setLocale($previous);

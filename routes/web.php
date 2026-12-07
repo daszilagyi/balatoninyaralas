@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\LandingPreviewController;
 use App\Http\Controllers\PageController;
 use App\Http\Middleware\SetLocale;
+use App\Support\Site;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -24,6 +26,12 @@ Route::withoutMiddleware([
     PreventRequestForgery::class,
 ])->middleware(SetLocale::class)->group(function () {
     Route::get('/', PageController::class)->name('home');
+
+    // Landing-előnézet: aláírt, lejáró link (Landing::previewUrl), a munkapéldányt mutatja.
+    Route::get('/elonezet/{landing}/{locale}', LandingPreviewController::class)
+        ->middleware('signed')
+        ->whereIn('locale', Site::locales())
+        ->name('landing.preview');
 
     Route::fallback(PageController::class);
 });

@@ -8,6 +8,7 @@
     'noindex' => true,
     'themeCss' => '',
     'brand' => [],
+    'preview' => false,
 ])
 <!DOCTYPE html>
 <html lang="{{ \App\Support\Site::hreflang($locale) }}">
@@ -34,6 +35,12 @@
 </head>
 <body class="landing min-h-dvh bg-(--bg) text-(--fg) antialiased flex flex-col">
     <a href="#tartalom" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded focus:bg-(--bg) focus:px-4 focus:py-3 focus:shadow">{{ __('Ugrás a tartalomra') }}</a>
+
+    @if ($preview)
+        <div class="sticky top-0 z-20 bg-amber-300 px-4 py-2 text-center text-sm font-semibold text-slate-900" role="status">
+            Előnézet – a mentett munkapéldány, még nem élő oldal.
+        </div>
+    @endif
 
     @if (filled($brand['name'] ?? null) || $switcher !== [])
         <header class="border-b border-(--line)">

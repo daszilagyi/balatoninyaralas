@@ -160,7 +160,7 @@ describe('séma', function () {
         $text = $landing->draft['blocks'][0]['text']['hu'];
 
         expect($text['title'])->toBe('Miért jó?')
-            ->and($text['intro'])->toBeNull()
+            ->and($text)->not->toHaveKey('intro')
             ->and($text['items'][0]['icon'])->toBe('check')
             ->and($text['items'][1]['body'])->toBe("Első sor\n\nMásodik");
     });

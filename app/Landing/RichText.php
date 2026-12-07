@@ -53,6 +53,42 @@ final class RichText
         return null;
     }
 
+    /**
+     * Az admin szövegszerkesztőjének HTML-je (bekezdések, <b>/<i>, linkek extra tulajdonságokkal)
+     * → a tárolt szűk alak. A maradék szabálytalanságot a mentéskori ellenőrzés jelzi.
+     */
+    public static function fromEditor(?string $html): ?string
+    {
+        if ($html === null) {
+            return null;
+        }
+
+        $html = preg_replace(
+            ['~</p>\s*<p[^>]*>~i', '~</?p[^>]*>~i', '~<br[^>]*>~i', '~<(/?)b>~i', '~<(/?)i>~i', '~<a\s[^>]*?href="([^"]*)"[^>]*>~i', '~<(strong|em)\s[^>]*>~i'],
+            ['<br><br>', '', '<br>', '<$1strong>', '<$1em>', '<a href="$1">', '<$1>'],
+            $html,
+        );
+
+        $html = trim(preg_replace('~^(<br>)+|(<br>)+$~', '', trim($html)));
+
+        return trim(html_entity_decode(strip_tags($html))) === '' ? null : $html;
+    }
+
+    /**
+     * A tárolt alak → a szövegszerkesztőnek (üres sor = új bekezdés).
+     */
+    public static function toEditor(?string $html): ?string
+    {
+        if ($html === null || $html === '') {
+            return $html;
+        }
+
+        $html = preg_replace('~<br\s*/?>~i', "\n", str_replace(["\r\n", "\r"], "\n", $html));
+        $paragraphs = preg_split("~\n{2,}~", trim($html));
+
+        return implode('', array_map(fn (string $paragraph) => '<p>'.str_replace("\n", '<br>', $paragraph).'</p>', $paragraphs));
+    }
+
     public static function render(?string $html): string
     {
         if ($html === null || $html === '') {

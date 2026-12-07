@@ -24,8 +24,16 @@ trait ReportsContentValidation
             $statePath = $this->form->getStatePath();
 
             throw ValidationException::withMessages(collect($exception->errors())
-                ->mapWithKeys(fn (array $messages, string $key) => ["{$statePath}.{$key}" => $messages])
+                ->mapWithKeys(fn (array $messages, string $key) => ["{$statePath}.{$this->formErrorPath($key)}" => $messages])
                 ->all());
         }
+    }
+
+    /**
+     * A hibakulcs útja az űrlapon belül (ha a tárolt alak eltér az űrlapétól, felülírható).
+     */
+    protected function formErrorPath(string $key): string
+    {
+        return $key;
     }
 }
