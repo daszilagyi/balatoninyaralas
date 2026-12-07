@@ -49,5 +49,14 @@ interface Publishable
 
     public function slugs(): MorphMany;
 
+    /** Publikált és az adott nyelven teljes-e. */
+    public function isLiveIn(string $locale): bool;
+
+    /** @return list<string> A nyelvek, amelyeken élőben látható. */
+    public function liveLocales(): array;
+
+    /** Élő abszolút URL adott nyelven, vagy null. */
+    public function liveUrl(string $locale): ?string;
+
     public function revisions(): MorphMany;
 }

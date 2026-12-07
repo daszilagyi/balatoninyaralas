@@ -16,8 +16,9 @@ return [
     'default_locale' => 'hu',
 
     'locales' => [
-        'hu' => ['name' => 'Magyar', 'tab' => 'Magyar', 'hreflang' => 'hu'],
-        'en' => ['name' => 'English', 'tab' => 'English', 'hreflang' => 'en'],
+        // hu_name: a nyelv neve magyar mondatban (hibaüzenetekhez: „az angol szövegben”).
+        'hu' => ['name' => 'Magyar', 'tab' => 'Magyar', 'hreflang' => 'hu', 'hu_name' => 'magyar'],
+        'en' => ['name' => 'English', 'tab' => 'English', 'hreflang' => 'en', 'hu_name' => 'angol'],
     ],
 
     /*
@@ -27,10 +28,12 @@ return [
     */
 
     'sections' => [
+        // Landingek / kampányoldalak: /ajanlat/{slug}, /en/offer/{slug}
+        'offer' => ['hu' => 'ajanlat', 'en' => 'offer', 'de' => 'angebot'],
+        // Személyre szabott ajánlatoldal tokennel (nem statikus, noindex)
+        'your_offer' => ['hu' => 'ajanlatod', 'en' => 'your-offer', 'de' => 'ihr-angebot'],
+        // Szállások, ha lesz külön oldaluk
         'accommodation' => ['hu' => 'szallasok', 'en' => 'accommodation', 'de' => 'unterkuenfte'],
-        'things_to_do' => ['hu' => 'programok', 'en' => 'things-to-do', 'de' => 'ausfluege'],
-        'blog' => ['hu' => 'blog', 'en' => 'blog', 'de' => 'blog'],
-        'enquiry' => ['hu' => 'ajanlatkeres', 'en' => 'enquiry', 'de' => 'anfrage'],
     ],
 
     /*
@@ -47,7 +50,7 @@ return [
         // Tervezett, még nem aktív nyelvek kódjai – hogy később ne ütközzenek.
         'de', 'pl',
         'admin', 'mcp', 'oauth', 'storage', 'build', 'static', 'livewire',
-        'filament', 'up', 'sitemap.xml', 'robots.txt',
+        'filament', 'up', 'kuldes', 'elonezet', 'sitemap.xml', 'robots.txt',
         'css', 'js', 'fonts', 'favicon.ico', 'index.php',
     ],
 
@@ -84,5 +87,41 @@ return [
     */
 
     'static_path' => env('SITE_STATIC_PATH', public_path('static')),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Márkák és adatkezelők
+    |--------------------------------------------------------------------------
+    |
+    | Minden landing egy márkához tartozik: ez adja a láblécben az adatkezelő
+    | nevét és az adatkezelési tájékoztató helyét, később a levelek feladóját.
+    | Új márka = új sor ide (fejlesztői beállítás, a tulajdonos promptból választ).
+    |
+    */
+
+    'default_brand' => 'pelso',
+
+    'brands' => [
+        'pelso' => [
+            'name' => 'Pelso Camping',
+            // Nyitott kérdés (CLAUDE.md 1.): az üzemeltető pontos cégadatai.
+            'controller' => env('BRAND_PELSO_CONTROLLER'),
+            'privacy_url' => env('BRAND_PELSO_PRIVACY_URL'),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Külső linkek engedélylistája
+    |--------------------------------------------------------------------------
+    |
+    | Landing-gombok csak ezekre a domainekre (és aldomainjeikre) mutathatnak.
+    |
+    */
+
+    'allowed_link_hosts' => [
+        'mybalatonholiday.com',
+        'pelsocamping.hu',
+    ],
 
 ];

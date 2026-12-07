@@ -4,8 +4,9 @@ namespace App\Actions;
 
 use App\Contracts\Publishable;
 use App\Enums\ContentStatus;
+use App\Models\Landing;
 use App\Models\Page;
-use App\Support\PageRenderer;
+use App\Support\ContentRenderer;
 use App\Support\Site;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
@@ -18,7 +19,10 @@ use RuntimeException;
  */
 class BuildStaticPages
 {
-    public function __construct(private PageRenderer $renderer) {}
+    /** @var list<class-string<Model&Publishable>> Statikusan kiszolgált tartalomtípusok. */
+    private const CONTENT_TYPES = [Page::class, Landing::class];
+
+    public function __construct(private ContentRenderer $renderer) {}
 
     /**
      * Egy tartalom saját oldalainak újragenerálása (publikálás/archiválás után),
@@ -26,32 +30,26 @@ class BuildStaticPages
      */
     public function content(Model&Publishable $content): void
     {
-        if ($content instanceof Page) {
-            $this->page($content);
-        }
-    }
+        $content->load('slugs');
 
-    public function page(Page $page): void
-    {
-        $page->load('slugs');
-
-        foreach ($page->slugs as $slug) {
-            $live = $slug->is_current && ! $page->is_home && $page->isLiveIn($slug->locale);
-
-            if ($live) {
-                $this->write($slug->locale, $slug->path, $this->renderer->render($page, $slug->locale));
+        foreach ($content->slugs as $slug) {
+            if ($slug->is_current && ! $this->isHome($content) && $content->isLiveIn($slug->locale)) {
+                $this->write($slug->locale, $slug->path, $this->renderer->render($content, $slug->locale));
             } else {
                 $this->deleteFile($slug->locale, $slug->path);
             }
         }
 
-        $this->homes();
+        if ($content instanceof Page) {
+            $this->homes();
+        }
     }
 
     /**
      * A nyelvi főoldalak (/, /en) fájljai az aktuális főoldal alapján.
+     *
+     * @return int A megírt főoldal-fájlok száma.
      */
-    /** @return int A megírt főoldal-fájlok száma. */
     public function homes(): int
     {
         $home = Page::query()
@@ -85,19 +83,24 @@ class BuildStaticPages
 
         $count = 0;
 
-        Page::query()
-            ->with('slugs')
-            ->where('status', ContentStatus::Published)
-            ->where('is_home', false)
-            ->lazyById()
-            ->each(function (Page $page) use (&$count) {
-                foreach ($page->slugs->where('is_current', true) as $slug) {
-                    if ($page->isLiveIn($slug->locale)) {
-                        $this->write($slug->locale, $slug->path, $this->renderer->render($page, $slug->locale));
-                        $count++;
+        foreach (self::CONTENT_TYPES as $type) {
+            $type::query()
+                ->with('slugs')
+                ->where('status', ContentStatus::Published)
+                ->lazyById()
+                ->each(function (Model&Publishable $content) use (&$count) {
+                    if ($this->isHome($content)) {
+                        return;
                     }
-                }
-            });
+
+                    foreach ($content->slugs->where('is_current', true) as $slug) {
+                        if ($content->isLiveIn($slug->locale)) {
+                            $this->write($slug->locale, $slug->path, $this->renderer->render($content, $slug->locale));
+                            $count++;
+                        }
+                    }
+                });
+        }
 
         return $count + $this->homes();
     }
@@ -111,6 +114,12 @@ class BuildStaticPages
         }
 
         return Site::staticPath(($relative === '' ? '' : $relative.'/').'index.html');
+    }
+
+    /** A főoldal a nyelv gyökerén él (homes()), nem a saját slugján. */
+    private function isHome(Model&Publishable $content): bool
+    {
+        return $content instanceof Page && $content->is_home;
     }
 
     private function write(string $locale, string $path, string $html): void

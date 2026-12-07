@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Contracts\HasStructuredContent;
 use App\Contracts\Publishable;
 use App\Models\UrlSlug;
 use Illuminate\Database\Eloquent\Model;
@@ -46,6 +47,10 @@ class ContentRules
             $data['is_home'] = (bool) $data['is_home'];
         }
 
+        if ($content instanceof HasStructuredContent) {
+            $data = $content::prepareStructure($data);
+        }
+
         return $data;
     }
 
@@ -84,6 +89,10 @@ class ContentRules
             }
         }
 
+        if ($content instanceof HasStructuredContent) {
+            $errors += $content::structureErrors($data);
+        }
+
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
@@ -99,6 +108,19 @@ class ContentRules
         $this->validateDraft($content, $data);
 
         $locale = Site::defaultLocale();
+
+        if ($content instanceof HasStructuredContent) {
+            $messages = $content::missingMessages($data, $locale);
+            if ($messages !== []) {
+                throw ValidationException::withMessages(array_map(
+                    fn (string $message) => "Publikáláshoz kötelező: {$message}",
+                    $messages,
+                ));
+            }
+
+            return;
+        }
+
         $missing = $content::missingFields($data, $locale);
 
         if ($missing !== []) {
