@@ -3,7 +3,9 @@
 namespace App\Support;
 
 use App\Landing\BlockRegistry;
+use App\Landing\LandingSchema;
 use App\Landing\Theme;
+use App\Models\Image;
 use App\Models\Landing;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Str;
@@ -70,6 +72,8 @@ class LandingRenderer
                 'brand' => config('site.brands.'.$landing->brand, []),
                 'blocks' => $blocks,
                 'interactive' => collect($blocks)->contains('interactive', true),
+                // A blokkok képei egy lekérdezéssel (azonosító => Image).
+                'images' => Image::lookup(LandingSchema::imageIds($landing->blocks ?? [])),
                 ...$context,
             ])->render();
         } finally {

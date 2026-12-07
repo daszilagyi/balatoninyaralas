@@ -19,6 +19,7 @@
             'locale' => $locale,
             'brand' => $brand,
             'submit' => $submit,
+            'images' => $images,
         ])
     @endforeach
 </x-layouts::landing>

@@ -2,11 +2,13 @@
 
 namespace App\Filament\Resources\Landings\Schemas;
 
+use App\Filament\Resources\Images\ImageResource;
 use App\Landing\BlockRegistry;
 use App\Landing\Blocks\Block;
 use App\Landing\Field;
 use App\Landing\LandingSchema;
 use App\Landing\Theme;
+use App\Models\Image;
 use App\Models\Landing;
 use App\Support\Site;
 use Filament\Forms\Components\Builder;
@@ -26,6 +28,7 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
 /**
@@ -186,6 +189,11 @@ class LandingForm
                 ->integer()
                 ->minValue($field->minItems)
                 ->maxValue($field->max),
+            Field::Image => Select::make($name)
+                ->options(fn () => Image::query()->latest()->pluck('title', 'id')->all())
+                ->searchable()
+                ->getOptionLabelUsing(fn (mixed $value) => Image::query()->find($value)?->title)
+                ->helperText(new HtmlString('Kép a médiatárból. Új képet a <a href="'.e(ImageResource::getUrl('create')).'" target="_blank" class="underline">Képek</a> menüben tölthetsz fel.')),
         };
 
         return $component
