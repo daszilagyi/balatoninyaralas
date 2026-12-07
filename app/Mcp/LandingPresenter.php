@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Mcp;
+
+use App\Models\Landing;
+use App\Support\Site;
+
+/**
+ * Landingek leírása Claude-nak: állapot, élő és előnézeti linkek, nyelvenként mi hiányzik.
+ * Személyes adatot (leadek) nem tartalmaz.
+ */
+final class LandingPresenter
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public static function summary(Landing $landing): array
+    {
+        $links = [];
+        foreach ($landing->liveLocales() as $locale) {
+            $links[$locale] = $landing->liveUrl($locale);
+        }
+
+        return [
+            'id' => $landing->getKey(),
+            'cim' => $landing->adminTitle(),
+            'allapot' => $landing->status->getLabel(),
+            'elo_nyelvek' => $landing->liveLocales(),
+            'elo_linkek' => $links,
+            'publikalatlan_valtozas' => $landing->hasUnpublishedChanges(),
+            'modositva' => $landing->updated_at?->timezone(config('app.timezone'))->format('Y-m-d H:i'),
+        ];
+    }
+
+    /**
+     * A munkapéldány állapota: nyelvenként előnézeti link vagy a hiányzó elemek listája.
+     *
+     * @return array<string, mixed>
+     */
+    public static function draftStatus(Landing $landing): array
+    {
+        $data = $landing->workingCopy();
+        $languages = [];
+
+        foreach (Site::locales() as $locale) {
+            $missing = array_values(Landing::missingMessages($data, $locale));
+            $languages[$locale] = [
+                'teljes' => $missing === [],
+                'elonezet' => $landing->previewUrl($locale),
+                'hianyzik' => $missing,
+            ];
+        }
+
+        return [
+            'nyelvek' => $languages,
+            'megjegyzes' => 'Az előnézeti linkek '.Landing::PREVIEW_DAYS.' napig érvényesek. Élesben csak a teljes nyelvek jelennek meg; a magyar kötelező a publikáláshoz.',
+        ];
+    }
+}

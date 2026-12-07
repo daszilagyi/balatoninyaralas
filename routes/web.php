@@ -6,6 +6,7 @@ use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\UnsubscribeController;
 use App\Http\Middleware\SetLocale;
 use App\Support\Site;
+use Filament\Facades\Filament;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -52,3 +53,9 @@ Route::withoutMiddleware([
 
     Route::fallback(PageController::class);
 });
+
+/*
+| A Passport (Claude-kapcsolódás) a „login” útvonalra küldi a be nem jelentkezett
+| felhasználót: ez az admin belépőoldala; belépés után visszajut az engedélyezéshez.
+*/
+Route::get('/login', fn () => redirect(Filament::getPanel('admin')->getLoginUrl()))->name('login');

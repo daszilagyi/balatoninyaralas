@@ -32,3 +32,6 @@ Thumbs.db
 # Helyi, nem kerül a repóba
 CLAUDE.local.md
 /public/static
+
+# medialibrary ideiglenes fájljai
+/storage/media-library

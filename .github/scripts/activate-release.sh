@@ -112,6 +112,11 @@ fi
 ln -sfn ../storage/app/public public/storage
 "$PHP" artisan migrate --force --no-interaction
 
+# Claude-kapcsolódás (OAuth): a Passport kulcsai egyszer készülnek, a közös storage-ban maradnak.
+if [ ! -f storage/oauth-private.key ]; then
+    "$PHP" artisan passport:keys --no-interaction
+fi
+
 if [ "$SEED" = "1" ]; then
     "$PHP" artisan db:seed --force --no-interaction
 fi
