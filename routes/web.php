@@ -3,6 +3,7 @@
 use App\Http\Controllers\LandingPreviewController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\SubmissionController;
+use App\Http\Controllers\UnsubscribeController;
 use App\Http\Middleware\SetLocale;
 use App\Support\Site;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -39,6 +40,15 @@ Route::withoutMiddleware([
         ->middleware('throttle:submissions')
         ->whereNumber('landing')
         ->name('landing.submit');
+
+    // Leiratkozás a marketing-levelekről: aláírt link; GET = megerősítés, POST = leiratkozás.
+    Route::get('/leiratkozas/{submission}', [UnsubscribeController::class, 'show'])
+        ->middleware('signed')
+        ->whereNumber('submission')
+        ->name('lead.unsubscribe');
+    Route::post('/leiratkozas/{submission}', [UnsubscribeController::class, 'store'])
+        ->middleware(['signed', 'throttle:submissions'])
+        ->whereNumber('submission');
 
     Route::fallback(PageController::class);
 });

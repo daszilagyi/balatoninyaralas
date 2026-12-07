@@ -6,6 +6,7 @@ use App\Models\Landing;
 use App\Models\Page;
 use App\Support\Actor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -164,6 +165,23 @@ function validSubmission(array $overrides = []): array
         'utm_source' => 'facebook',
         'utm_campaign' => 'tavasz',
     ], $overrides);
+}
+
+/**
+ * Kitöltés beküldése a landingre, alapból a saját Originnel, JSON-választ kérve.
+ *
+ * @param  array<string, mixed>  $payload
+ */
+function submitLead(Landing $landing, array $payload, bool $json = true, ?string $origin = 'default'): TestResponse
+{
+    $test = test();
+    if ($origin !== null) {
+        $test->withHeader('Origin', $origin === 'default' ? rtrim(config('app.url'), '/') : $origin);
+    }
+
+    return $json
+        ? $test->postJson("/kuldes/{$landing->id}", $payload)
+        : $test->post("/kuldes/{$landing->id}", $payload);
 }
 
 function staticFile(string $relative): string

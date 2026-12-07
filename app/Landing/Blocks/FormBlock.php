@@ -64,6 +64,7 @@ class FormBlock extends Block
             'submit_label' => Field::text('Küldés gomb felirata', 40, required: true),
             'success_title' => Field::text('Sikerüzenet címe', 90, required: true),
             'success_body' => Field::textarea('Sikerüzenet szövege', 500),
+            'email_body' => Field::textarea('Köszönő e-mail szövege (ha üres, a sikerüzenet szövege)', 1000),
         ];
     }
 

@@ -24,6 +24,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 class StoreSubmission
 {
+    public function __construct(private SendSubmissionMails $sendMails) {}
+
     public const UTM_FIELDS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
 
     /** A mezők feliratai (felületi szövegek, a lang-fájlokban fordítva). */
@@ -84,6 +86,7 @@ class StoreSubmission
             'answers' => $valid['answers'],
             'name' => $valid['first_name'] ?? null,
             'email' => mb_strtolower($valid['email']),
+            'email_hash' => LandingSubmission::emailHash($valid['email']),
             'phone' => $valid['phone'] ?? null,
             'details' => array_filter(Arr::only($valid, ['party_size', 'arrival_date', 'message']), fn ($value) => filled($value)) ?: null,
             'consents' => [
@@ -96,6 +99,11 @@ class StoreSubmission
             'utm' => array_filter(Arr::only($valid, self::UTM_FIELDS), fn ($value) => filled($value)) ?: null,
             'is_test' => $isTest,
         ])->save();
+
+        // Tesztkitöltés (előnézet) nem küld levelet.
+        if (! $isTest) {
+            $this->sendMails->handle($submission);
+        }
 
         return $submission;
     }

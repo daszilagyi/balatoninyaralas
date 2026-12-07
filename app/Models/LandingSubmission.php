@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\URL;
 
 /**
  * Egy landing kitöltése (lead). A kapcsolattartási adatok titkosítva tárolódnak,
@@ -22,9 +23,11 @@ use Illuminate\Support\Carbon;
  * @property array<string, string|list<string>>|null $answers
  * @property ?string $name
  * @property string $email
+ * @property ?string $email_hash
  * @property ?string $phone
  * @property array<string, mixed>|null $details
  * @property array{privacy: array{at: string, version: string}, marketing: array{at: string, version: string}|null} $consents
+ * @property ?Carbon $marketing_withdrawn_at
  * @property bool $callback_requested
  * @property array<string, string>|null $utm
  * @property LeadStatus $status
@@ -63,6 +66,7 @@ class LandingSubmission extends Model
             'is_test' => 'boolean',
             'status' => LeadStatus::class,
             'offer_sent_at' => 'datetime',
+            'marketing_withdrawn_at' => 'datetime',
         ];
     }
 
@@ -87,7 +91,35 @@ class LandingSubmission extends Model
 
     public function hasMarketingConsent(): bool
     {
-        return filled($this->consents['marketing'] ?? null);
+        return filled($this->consents['marketing'] ?? null) && $this->marketing_withdrawn_at === null;
+    }
+
+    /**
+     * Kulcsolt hash az e-mail-címről: a titkosított cím helyett ezzel kereshető
+     * (leiratkozás). Az alkalmazás kulcsa nélkül nem visszafejthető, nem próbálgatható.
+     */
+    public static function emailHash(string $email): string
+    {
+        return hash_hmac('sha256', 'lead-email:'.mb_strtolower(trim($email)), (string) config('app.key'));
+    }
+
+    /** Lejárat nélküli, aláírt leiratkozó link (minden marketing-levélben). */
+    public function unsubscribeUrl(): string
+    {
+        return URL::signedRoute('lead.unsubscribe', ['submission' => $this->getKey()]);
+    }
+
+    /**
+     * A marketing-hozzájárulás visszavonása ennek a címnek minden leadjén.
+     *
+     * @return int az érintett leadek száma
+     */
+    public function withdrawMarketing(): int
+    {
+        return static::query()
+            ->where(fn (Builder $query) => $query->whereKey($this->getKey())->when($this->email_hash, fn (Builder $query, string $hash) => $query->orWhere('email_hash', $hash)))
+            ->whereNull('marketing_withdrawn_at')
+            ->update(['marketing_withdrawn_at' => now()]);
     }
 
     /**

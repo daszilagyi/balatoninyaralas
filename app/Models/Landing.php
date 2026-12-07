@@ -117,6 +117,7 @@ class Landing extends Model implements HasStructuredContent, Publishable
     public static function prepareStructure(array $data): array
     {
         $data['blocks'] = LandingSchema::prepareBlocks($data['blocks']);
+        $data['settings'] = LandingSchema::prepareSettings($data['settings']);
 
         return $data;
     }
@@ -203,6 +204,22 @@ class Landing extends Model implements HasStructuredContent, Publishable
     public function isValidTestToken(mixed $token): bool
     {
         return is_string($token) && hash_equals($this->testToken(), $token);
+    }
+
+    /**
+     * Kik kapjanak értesítést az új leadről: a landing saját címzettjei (élő változat),
+     * különben a márka alapértelmezettjei, végső esetben az adminisztrátorok.
+     *
+     * @return list<string>
+     */
+    public function leadRecipients(): array
+    {
+        $own = array_values(array_filter((array) ($this->settings['lead_recipients'] ?? [])));
+        if ($own !== []) {
+            return $own;
+        }
+
+        return config("site.brands.{$this->brand}.lead_recipients") ?: config('site.admin_emails');
     }
 
     /** Beállítás az élő változatból, alapértékkel. */
