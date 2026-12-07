@@ -36,7 +36,7 @@ class SummarizeCampaign
 
         $submissions = $this->query($landing, $from, $until, $includeTests)->get();
         $previous = $this->query($landing, $previousFrom, $from, $includeTests)
-            ->selectRaw('landing_id, count(*) as aggregate')
+            ->select('landing_id')->selectRaw('count(*) as aggregate')
             ->groupBy('landing_id')
             ->pluck('aggregate', 'landing_id');
         $tests = $includeTests ? 0 : LandingSubmission::query()
