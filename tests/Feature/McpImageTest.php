@@ -107,7 +107,8 @@ describe('képek listája és módosítása', function () {
             'kep_id' => $image->id, 'kepleiras' => ['en' => 'Mobile home among the trees'],
         ])->assertOk()->assertSee('"hianyzo_kepleiras":[]');
 
-        expect($image->fresh()->alt)->toBe(['hu' => 'Mobilház a fák között', 'en' => 'Mobile home among the trees']);
+        // A MySQL a JSON-kulcsokat átrendezheti: a sorrend nem számít.
+        expect($image->fresh()->alt)->toEqual(['hu' => 'Mobilház a fák között', 'en' => 'Mobile home among the trees']);
 
         LandingServer::actingAs($this->owner)->tool(KepModositas::class, ['kep_id' => 999])
             ->assertHasErrors(['Nincs ilyen kép']);
