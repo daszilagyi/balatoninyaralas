@@ -70,7 +70,7 @@ class Szabalyok extends McpTool
                 'toggle' => 'true vagy false.',
                 'key' => 'Gépi azonosító (pl. utazok, kisgyerek_0_6): kisbetű, szám, aláhúzás. Publikálás után ne változtasd, mert a válaszok ezzel tárolódnak.',
                 'number' => 'Egész szám a min és max között.',
-                'image' => 'Kép azonosítója a médiatárból (szám). A kép leírását (alt szöveg) a médiatárban kell megadni nyelvenként.',
+                'image' => 'Kép azonosítója a médiatárból (szám, kep_id). Meglévő képek: kepek_listaja; új kép webcímről: kep_feltoltes; a felhasználó saját gépéről vagy telefonjáról: kep_feltolto_link. A kép leírását (alt szöveg) a képnél kell megadni a landing minden nyelvén (kep_feltoltes / kep_modositas), különben az a nyelv nem teljes.',
             ],
             'blokkok' => array_map(fn (string $block) => $block::describe(), BlockRegistry::all()),
             'kvizek' => 'A kvíz kérdés- és válaszkulcsai a data.steps alatt vannak; a nyelvenkénti szövegek a text.{nyelv}.steps alatt ugyanabban a sorrendben, ugyanannyi elemmel. Kvízhez mindig kell egy Lead-űrlap (form) blokk is, mert az küldi el a válaszokat.',

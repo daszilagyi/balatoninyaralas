@@ -50,7 +50,7 @@ return [
         // Tervezett, még nem aktív nyelvek kódjai – hogy később ne ütközzenek.
         'de', 'pl',
         'admin', 'mcp', 'oauth', 'storage', 'build', 'static', 'livewire',
-        'filament', 'up', 'kuldes', 'elonezet', 'leiratkozas', 'login', 'sitemap.xml', 'robots.txt',
+        'filament', 'up', 'kuldes', 'elonezet', 'leiratkozas', 'kepfeltoltes', 'login', 'sitemap.xml', 'robots.txt',
         'css', 'js', 'fonts', 'favicon.ico', 'index.php',
     ],
 
