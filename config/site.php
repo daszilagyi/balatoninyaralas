@@ -50,7 +50,7 @@ return [
         // Tervezett, még nem aktív nyelvek kódjai – hogy később ne ütközzenek.
         'de', 'pl',
         'admin', 'mcp', 'oauth', 'storage', 'build', 'static', 'livewire',
-        'filament', 'up', 'kuldes', 'elonezet', 'leiratkozas', 'kepfeltoltes', 'login', 'sitemap.xml', 'robots.txt',
+        'filament', 'up', 'kuldes', 'elonezet', 'leiratkozas', 'kepfeltoltes', 'keret', 'keret-elonezet', 'login', 'sitemap.xml', 'robots.txt',
         'css', 'js', 'fonts', 'favicon.ico', 'index.php',
     ],
 
@@ -146,4 +146,10 @@ return [
         'pelsocamping.hu',
     ],
 
+    /*
+    | Saját tárhelyes betűcsaládok (public/fonts/fonts.css) a saját HTML-es landingekhez.
+    | Üres: rendszerbetű. Külső betű (Google Fonts) nem tölthető be.
+    */
+
+    'fonts' => [],
 ];

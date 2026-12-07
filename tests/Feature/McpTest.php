@@ -131,8 +131,10 @@ describe('tartalom', function () {
     });
 
     it('ismeretlen felső szintű részt és nem létező landinget elutasít', function () {
+        LandingServer::actingAs($this->owner)->tool(TartalomMentes::class, ['tartalom' => ['css' => 'body{}']])
+            ->assertHasErrors(['Ismeretlen rész a tartalomban: css']);
         LandingServer::actingAs($this->owner)->tool(TartalomMentes::class, ['tartalom' => ['html' => '<script>']])
-            ->assertHasErrors(['Ismeretlen rész a tartalomban: html']);
+            ->assertHasErrors(['nyelvenként']);
 
         LandingServer::actingAs($this->owner)->tool(TartalomLekeres::class, ['id' => 999])
             ->assertHasErrors(['Nincs ilyen landing (azonosító: 999)']);

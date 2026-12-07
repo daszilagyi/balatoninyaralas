@@ -3,6 +3,7 @@
 namespace App\Mcp;
 
 use App\Landing\Blocks\ResultBlock;
+use App\Landing\HtmlLanding;
 use App\Models\Landing;
 use App\Support\Site;
 
@@ -26,6 +27,7 @@ final class LandingPresenter
             'id' => $landing->getKey(),
             'cim' => $landing->adminTitle(),
             'allapot' => $landing->status->getLabel(),
+            'tipus' => HtmlLanding::isHtml($landing->workingCopy()) ? 'saját HTML' : 'blokkos',
             'elo_nyelvek' => $landing->liveLocales(),
             'elo_linkek' => $links,
             'publikalatlan_valtozas' => $landing->hasUnpublishedChanges(),

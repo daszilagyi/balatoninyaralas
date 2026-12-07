@@ -5,8 +5,9 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
     plugins: [
         laravel({
-            // Látogatói JS csak az interaktív blokkokat (kvíz, űrlap) tartalmazó landingeken.
-            input: ['resources/css/app.css', 'resources/js/landing.js'],
+            // Látogatói JS csak az interaktív blokkokat (kvíz, űrlap) tartalmazó landingeken;
+            // html-landing.js: a saját HTML-es landing keretének hídja.
+            input: ['resources/css/app.css', 'resources/js/landing.js', 'resources/js/html-landing.js'],
             refresh: true,
         }),
         tailwindcss(),

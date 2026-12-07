@@ -7,6 +7,20 @@
 
     <p style="margin:0 0 16px;">{!! nl2br(e($body)) !!}</p>
 
+    @if (filled($resultSummary ?? null))
+        <p style="margin:24px 0 8px;font-weight:bold;">{{ $resultSummary }}</p>
+    @endif
+
+    @if (($plan ?? []) !== [])
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;">
+            @foreach ($plan as $line)
+                <tr>
+                    <td style="padding:8px 0;border-top:1px solid #e2e8f0;">{{ $line }}</td>
+                </tr>
+            @endforeach
+        </table>
+    @endif
+
     @if ($answers !== [])
         <p style="margin:24px 0 8px;font-weight:bold;">{{ __('Amit megadtál:') }}</p>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;">

@@ -6,6 +6,7 @@ use App\Filament\Resources\Images\ImageResource;
 use App\Landing\BlockRegistry;
 use App\Landing\Blocks\Block;
 use App\Landing\Field;
+use App\Landing\HtmlLanding;
 use App\Landing\LandingSchema;
 use App\Landing\Theme;
 use App\Models\Image;
@@ -46,7 +47,15 @@ class LandingForm
                     ->tabs(array_map(fn (string $locale) => self::localeTab($locale), Site::locales()))
                     ->persistTabInQueryString(),
 
+                Section::make('Saját HTML')
+                    ->schema([
+                        Text::make('Ez az oldal saját HTML-ből áll, amelyet Claude készített; lezárt keretben fut. A tartalmát Claude-dal lehet módosítani („írd át a 2. kérdést…”), itt csak a címet, a webcímet és a beállításokat.')
+                            ->color('gray'),
+                    ])
+                    ->visible(fn (?Landing $record) => $record !== null && HtmlLanding::isHtml($record->workingCopy())),
+
                 Section::make('Blokkok')
+                    ->hidden(fn (?Landing $record) => $record !== null && HtmlLanding::isHtml($record->workingCopy()))
                     ->description('Az oldal szakaszai fentről lefelé. Minden blokk szövegét nyelvenként kell kitölteni; a hiányos nyelv nem jelenik meg.')
                     ->schema([
                         Builder::make('blocks')

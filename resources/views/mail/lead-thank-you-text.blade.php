@@ -5,6 +5,13 @@
 
 @endif
 {{ $body }}
+@if (filled($resultSummary ?? null))
+
+{{ $resultSummary }}
+@endif
+@foreach ($plan ?? [] as $line)
+- {{ $line }}
+@endforeach
 @if ($answers !== [])
 
 {{ __('Amit megadtál:') }}

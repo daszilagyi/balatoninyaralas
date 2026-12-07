@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ImageUploadController;
+use App\Http\Controllers\LandingFrameController;
 use App\Http\Controllers\LandingPreviewController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\SubmissionController;
@@ -36,6 +37,18 @@ Route::withoutMiddleware([
         ->middleware('signed')
         ->whereIn('locale', Site::locales())
         ->name('landing.preview');
+
+    // Saját HTML-es landing tartalma lezárt keretben (CSP + sandbox): élő és előnézeti változat.
+    Route::get('/keret/{landing}/{locale}/{version}', [LandingFrameController::class, 'live'])
+        ->whereNumber('landing')
+        ->whereIn('locale', Site::locales())
+        ->where('version', '[a-f0-9]{16}')
+        ->name('landing.frame');
+    Route::get('/keret-elonezet/{landing}/{locale}', [LandingFrameController::class, 'preview'])
+        ->middleware('signed')
+        ->whereNumber('landing')
+        ->whereIn('locale', Site::locales())
+        ->name('landing.frame.preview');
 
     // Lead-beküldés a statikus landingről (CSRF helyett Origin-ellenőrzés + csapda + korlát).
     Route::post('/kuldes/{landing}', SubmissionController::class)
