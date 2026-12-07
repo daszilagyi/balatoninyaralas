@@ -191,6 +191,20 @@ class Landing extends Model implements HasStructuredContent, Publishable
         );
     }
 
+    /**
+     * Az előnézeti űrlap jelzője: ezzel beküldve a kitöltés tesztmódban fut
+     * (a munkapéldány szerint ellenőrzött, nem küld levelet, is_test jelölést kap).
+     */
+    public function testToken(): string
+    {
+        return hash_hmac('sha256', 'landing-preview:'.$this->getKey(), (string) config('app.key'));
+    }
+
+    public function isValidTestToken(mixed $token): bool
+    {
+        return is_string($token) && hash_equals($this->testToken(), $token);
+    }
+
     /** Beállítás az élő változatból, alapértékkel. */
     public function setting(string $key): bool
     {

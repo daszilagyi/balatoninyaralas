@@ -9,8 +9,16 @@
     :theme-css="$themeCss"
     :brand="$brand"
     :preview="$preview ?? false"
+    :interactive="$interactive ?? false"
 >
     @foreach ($blocks as $block)
-        @include($block['view'], ['anchor' => $block['anchor'], 'text' => $block['text'], 'data' => $block['data']])
+        @include($block['view'], [
+            'anchor' => $block['anchor'],
+            'text' => $block['text'],
+            'data' => $block['data'],
+            'locale' => $locale,
+            'brand' => $brand,
+            'submit' => $submit,
+        ])
     @endforeach
 </x-layouts::landing>

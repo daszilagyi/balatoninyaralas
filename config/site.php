@@ -112,6 +112,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Hozzájárulás-szövegek verziója
+    |--------------------------------------------------------------------------
+    |
+    | A lead mellé ez kerül a hozzájárulás időpontjával együtt. Ha a lang-fájlokban
+    | a hozzájárulás szövege érdemben változik, ezt a dátumot is át kell írni.
+    |
+    */
+
+    'consent_version' => '2026-12-07',
+
+    /*
+    |--------------------------------------------------------------------------
+    | Lead-beküldés korlátai (IP-címet nem tárolunk; a számláló csak a gyorsítótárban él)
+    |--------------------------------------------------------------------------
+    */
+
+    'submission_limits' => ['per_minute' => 5, 'per_hour' => 30],
+
+    /*
+    |--------------------------------------------------------------------------
     | Külső linkek engedélylistája
     |--------------------------------------------------------------------------
     |

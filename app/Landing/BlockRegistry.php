@@ -8,8 +8,10 @@ use App\Landing\Blocks\Block;
 use App\Landing\Blocks\CtaBlock;
 use App\Landing\Blocks\FactsBlock;
 use App\Landing\Blocks\FaqBlock;
+use App\Landing\Blocks\FormBlock;
 use App\Landing\Blocks\HeroBlock;
 use App\Landing\Blocks\OfferBlock;
+use App\Landing\Blocks\QuizBlock;
 use App\Landing\Blocks\TextBlock;
 
 /**
@@ -26,6 +28,8 @@ final class BlockRegistry
         FactsBlock::class,
         FaqBlock::class,
         OfferBlock::class,
+        QuizBlock::class,
+        FormBlock::class,
         CtaBlock::class,
     ];
 

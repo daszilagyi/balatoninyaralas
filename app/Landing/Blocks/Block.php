@@ -33,6 +33,18 @@ abstract class Block
         return [];
     }
 
+    /** Kell-e hozzá a landing.js (csak ilyen blokk esetén töltődik be). */
+    public static function interactive(): bool
+    {
+        return false;
+    }
+
+    /** Landingenként legfeljebb egy lehet belőle. */
+    public static function unique(): bool
+    {
+        return false;
+    }
+
     public static function view(): string
     {
         return 'landing.blocks.'.static::type();
@@ -47,6 +59,19 @@ abstract class Block
      * @return array<string, string> mezőnév => üzenet
      */
     public static function missing(array $data, array $text): array
+    {
+        return [];
+    }
+
+    /**
+     * Blokkszintű szerkezeti hibák a mezőszabályokon felül (pl. ismétlődő kulcs,
+     * a fordítás több kérdést tartalmaz, mint a kvíz). Mentést akadályoz.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $text  Minden nyelv szövegei: nyelv => mezők.
+     * @return array<string, string> a blokkon belüli kulcs (pl. "data.steps.2.key") => üzenet
+     */
+    public static function errors(array $data, array $text): array
     {
         return [];
     }

@@ -171,6 +171,13 @@ class LandingForm
             Field::Link => TextInput::make($name)
                 ->helperText('Oldalon belüli blokk (pl. #offer, #faq), vagy https-cím ezekre az oldalakra: '.implode(', ', config('site.allowed_link_hosts')).'.'),
             Field::Toggle => Toggle::make($name)->default($field->default),
+            Field::Key => TextInput::make($name)
+                ->maxLength($field->max)
+                ->helperText('Gépi azonosító (pl. utazok, kisgyerek): kisbetű, szám, aláhúzás. Publikálás után ne változtasd, mert a válaszok ezzel tárolódnak.'),
+            Field::Number => TextInput::make($name)
+                ->integer()
+                ->minValue($field->minItems)
+                ->maxValue($field->max),
         };
 
         return $component

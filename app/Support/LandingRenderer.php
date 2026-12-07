@@ -26,6 +26,7 @@ class LandingRenderer
             'switcher' => $landing->setting('language_switcher') ? $this->pages->switcher($landing, $locale) : [],
             'noindex' => ! Site::indexable() || $landing->setting('noindex'),
             'preview' => false,
+            'submit' => ['action' => self::submitUrl($landing), 'test_token' => null],
         ]);
     }
 
@@ -44,6 +45,8 @@ class LandingRenderer
             'switcher' => [],
             'noindex' => true,
             'preview' => true,
+            // A kitöltés tesztmódban fut: nem küld levelet, a lead is_test jelölést kap.
+            'submit' => ['action' => self::submitUrl($landing), 'test_token' => $landing->testToken()],
         ]);
     }
 
@@ -66,6 +69,7 @@ class LandingRenderer
                 'themeCss' => Theme::css($landing->theme ?? []),
                 'brand' => config('site.brands.'.$landing->brand, []),
                 'blocks' => $blocks,
+                'interactive' => collect($blocks)->contains('interactive', true),
                 ...$context,
             ])->render();
         } finally {
@@ -78,7 +82,7 @@ class LandingRenderer
      * Az adott blokktípus első előfordulása kapja a típusnevet horgonyként (#offer, #faq…).
      *
      * @param  list<array<string, mixed>>  $blocks
-     * @return list<array{type: string, view: string, anchor: string, text: array<string, mixed>, data: array<string, mixed>}>
+     * @return list<array{type: string, view: string, anchor: string, interactive: bool, text: array<string, mixed>, data: array<string, mixed>}>
      */
     private function blocks(array $blocks, string $locale): array
     {
@@ -97,6 +101,7 @@ class LandingRenderer
             $result[] = [
                 'type' => $type,
                 'view' => $class::view(),
+                'interactive' => $class::interactive(),
                 'anchor' => $seen[$type] === 1 ? $type : "{$type}-{$seen[$type]}",
                 'text' => $block['text'][$locale] ?? [],
                 'data' => $block['data'] ?? [],
@@ -122,5 +127,11 @@ class LandingRenderer
         $subtitle = trim(preg_replace('/\s+/u', ' ', (string) ($hero['text']['subtitle'] ?? '')));
 
         return $subtitle === '' ? null : Str::limit($subtitle, 155);
+    }
+
+    /** A lead-űrlap beküldési címe (abszolút, mert statikus oldalról megy). */
+    public static function submitUrl(Landing $landing): string
+    {
+        return rtrim((string) config('app.url'), '/').'/kuldes/'.$landing->getKey();
     }
 }

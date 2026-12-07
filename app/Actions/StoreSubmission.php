@@ -1,0 +1,225 @@
+<?php
+
+namespace App\Actions;
+
+use App\Enums\RevisionEvent;
+use App\Landing\Blocks\FormBlock;
+use App\Landing\Blocks\QuizBlock;
+use App\Models\Landing;
+use App\Models\LandingSubmission;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\MessageBag;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * Egy landing-kitöltés ellenőrzése és tárolása.
+ *
+ * - Élő kitöltésnél a landing **aktuális élő** változata szerint ellenőriz (ismeretlen
+ *   kérdés- vagy válaszkulcs → elutasítás); tesztkitöltésnél (előnézet) a munkapéldány szerint.
+ * - A hibaüzenetek a látogató nyelvén jönnek (lang/<nyelv>.json).
+ * - Csapdamező kitöltésekor nem tárol, de sikert mutat (a robot ne tanuljon belőle).
+ */
+class StoreSubmission
+{
+    public const UTM_FIELDS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+
+    /** A mezők feliratai (felületi szövegek, a lang-fájlokban fordítva). */
+    public const FIELD_LABELS = [
+        'first_name' => 'Keresztnév',
+        'email' => 'E-mail-cím',
+        'phone' => 'Telefonszám',
+        'party_size' => 'Hányan érkeztek?',
+        'arrival_date' => 'Tervezett érkezés',
+        'message' => 'Üzenet',
+    ];
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return LandingSubmission|null null, ha a csapdamező ki volt töltve
+     *
+     * @throws ValidationException
+     * @throws NotFoundHttpException ha a landing ezen a nyelven nem fogad kitöltést
+     */
+    public function handle(Landing $landing, array $input): ?LandingSubmission
+    {
+        $isTest = $landing->isValidTestToken($input['test_token'] ?? null);
+        $locale = is_string($input['locale'] ?? null) ? $input['locale'] : '';
+
+        $data = $isTest ? $landing->workingCopy() : $landing->liveData();
+        $available = $isTest
+            ? Landing::isComplete($data, $locale)
+            : $landing->isLiveIn($locale);
+
+        $form = collect($data['blocks'] ?? [])->firstWhere('type', 'form');
+        if (! $available || $form === null) {
+            throw new NotFoundHttpException;
+        }
+
+        if (filled($input['website'] ?? null)) {
+            return null;
+        }
+
+        $previous = App::getLocale();
+        App::setLocale($locale);
+
+        try {
+            $fields = FormBlock::fields($form['data'] ?? []);
+            $quiz = collect($data['blocks'])->firstWhere('type', 'quiz');
+            $valid = $this->validate($input, $fields, $quiz);
+        } finally {
+            App::setLocale($previous);
+        }
+
+        $consentAt = now()->toIso8601String();
+        $version = (string) config('site.consent_version');
+
+        $submission = new LandingSubmission;
+        $submission->forceFill([
+            'landing_id' => $landing->getKey(),
+            'landing_revision_id' => $isTest ? null : $landing->revisions()->where('event', RevisionEvent::Published)->value('id'),
+            'locale' => $locale,
+            'answers' => $valid['answers'],
+            'name' => $valid['first_name'] ?? null,
+            'email' => mb_strtolower($valid['email']),
+            'phone' => $valid['phone'] ?? null,
+            'details' => array_filter(Arr::only($valid, ['party_size', 'arrival_date', 'message']), fn ($value) => filled($value)) ?: null,
+            'consents' => [
+                'privacy' => ['at' => $consentAt, 'version' => $version],
+                'marketing' => ($form['data']['marketing'] ?? true) && ($valid['consent_marketing'] ?? false)
+                    ? ['at' => $consentAt, 'version' => $version]
+                    : null,
+            ],
+            'callback_requested' => ($form['data']['callback'] ?? false) && ($valid['callback'] ?? false),
+            'utm' => array_filter(Arr::only($valid, self::UTM_FIELDS), fn ($value) => filled($value)) ?: null,
+            'is_test' => $isTest,
+        ])->save();
+
+        return $submission;
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @param  array<string, bool>  $fields
+     * @param  array<string, mixed>|null  $quiz
+     * @return array<string, mixed>
+     */
+    private function validate(array $input, array $fields, ?array $quiz): array
+    {
+        $rules = [
+            'consent_privacy' => ['accepted'],
+            'consent_marketing' => ['nullable', 'boolean'],
+            'callback' => ['nullable', 'boolean'],
+        ];
+        foreach (self::UTM_FIELDS as $utm) {
+            $rules[$utm] = ['nullable', 'string', 'max:100'];
+        }
+
+        foreach ($fields as $name => $required) {
+            $rules[$name] = [
+                $required ? 'required' : 'nullable',
+                ...match ($name) {
+                    'email' => ['string', 'email:rfc', 'max:254'],
+                    'first_name' => ['string', 'max:100'],
+                    'phone' => ['string', 'max:40', 'regex:/^[0-9 +()\/.-]{6,40}$/'],
+                    'party_size' => ['integer', 'between:1,30'],
+                    'arrival_date' => ['date_format:Y-m-d', 'after_or_equal:today'],
+                    'message' => ['string', 'max:2000'],
+                },
+            ];
+        }
+
+        $validator = Validator::make($input, $rules, [
+            'required' => __('Ezt a mezőt ki kell tölteni.'),
+            'consent_privacy.accepted' => __('A küldéshez el kell fogadnod az adatkezelést.'),
+            'email' => __('Adj meg egy érvényes e-mail-címet.'),
+            'max' => __('Ez túl hosszú.'),
+            'regex' => __('Adj meg egy érvényes telefonszámot.'),
+            'integer' => __('Adj meg egy számot 1 és 30 között.'),
+            'between' => __('Adj meg egy számot 1 és 30 között.'),
+            'date_format' => __('Adj meg egy érvényes dátumot.'),
+            'after_or_equal' => __('Az érkezés nem lehet a múltban.'),
+            'string' => __('Érvénytelen érték.'),
+            'boolean' => __('Érvénytelen érték.'),
+        ]);
+
+        $answers = [];
+        $validator->after(function ($validator) use ($input, $quiz, &$answers) {
+            $answers = $this->answers($input['answers'] ?? null, $quiz, $validator->errors());
+        });
+
+        $valid = $validator->validate();
+        if (isset($valid['party_size'])) {
+            $valid['party_size'] = (int) $valid['party_size'];
+        }
+        $valid['answers'] = $answers ?: null;
+
+        return $valid;
+    }
+
+    /**
+     * A kvízválaszok ellenőrzése a kvíz szerkezete szerint.
+     *
+     * @param  array<string, mixed>|null  $quiz
+     * @return array<string, string|list<string>>
+     */
+    private function answers(mixed $input, ?array $quiz, MessageBag $errors): array
+    {
+        $steps = QuizBlock::steps($quiz['data'] ?? []);
+
+        if ($input === null || $input === []) {
+            $input = [];
+        } elseif (! is_array($input)) {
+            $errors->add('answers', __('A válaszok formátuma hibás.'));
+
+            return [];
+        }
+
+        $known = array_column($steps, 'key');
+        foreach (array_keys($input) as $key) {
+            if (! in_array($key, $known, true)) {
+                $errors->add('answers', __('Ismeretlen kérdésre érkezett válasz. Frissítsd az oldalt, és próbáld újra.'));
+
+                return [];
+            }
+        }
+
+        $texts = $quiz['text'][App::getLocale()]['steps'] ?? [];
+        $answers = [];
+
+        foreach ($steps as $index => $step) {
+            $key = $step['key'];
+            $options = array_column($step['options'] ?? [], 'key');
+            $value = $input[$key] ?? null;
+            $question = $texts[$index]['question'] ?? $key;
+
+            if ($value === null || $value === '' || $value === []) {
+                $errors->add("answers.{$key}", __('Válaszolj erre a kérdésre: :question', ['question' => $question]));
+
+                continue;
+            }
+
+            $multi = ($step['multi'] ?? false) === true;
+            $values = $multi ? $value : [$value];
+
+            $invalid = ! is_array($values)
+                || ! array_is_list($values)
+                || array_filter($values, fn (mixed $item) => ! is_string($item)) !== []
+                || array_diff($values, $options) !== []
+                || count($values) !== count(array_unique($values))
+                || ($multi && is_int($step['max'] ?? null) && count($values) > $step['max']);
+
+            if ($invalid || (! $multi && ! is_string($value))) {
+                $errors->add("answers.{$key}", __('Érvénytelen válasz erre a kérdésre: :question', ['question' => $question]));
+
+                continue;
+            }
+
+            $answers[$key] = $multi ? array_values($values) : $value;
+        }
+
+        return $answers;
+    }
+}
