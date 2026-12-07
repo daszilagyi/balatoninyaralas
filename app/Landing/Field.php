@@ -34,6 +34,9 @@ final readonly class Field
     /** Egész szám a [min, max] tartományban (a max mezőben a felső határ). */
     public const Number = 'number';
 
+    /** Kép a médiatárból (az azonosítója); az alt szöveg a képnél, nyelvenként. */
+    public const Image = 'image';
+
     /**
      * @param  list<string>  $options  Choice: a megengedett értékek.
      * @param  array<string, Field>  $item  List: egy elem mezői.
@@ -101,12 +104,17 @@ final readonly class Field
         return new self(self::Number, $label, max: $max, minItems: $min, default: $default);
     }
 
+    public static function image(string $label, bool $required = false): self
+    {
+        return new self(self::Image, $label, $required);
+    }
+
     public function isEmpty(mixed $value): bool
     {
         return match ($this->type) {
             self::List => ! is_array($value) || $value === [],
             self::Toggle => false,
-            self::Number => ! is_int($value),
+            self::Number, self::Image => ! is_int($value),
             self::Rich => trim(html_entity_decode(strip_tags((string) (is_string($value) ? $value : '')))) === '',
             default => ! is_string($value) || trim($value) === '',
         };

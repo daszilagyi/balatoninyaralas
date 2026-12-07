@@ -18,7 +18,7 @@ class HeroBlock extends Block
 
     public static function description(): string
     {
-        return 'Az oldal teteje: fő ígéret (cím), alcím és egy gomb, amely a kvízhez, az űrlaphoz vagy a foglaláshoz visz. Landingenként egy, az első helyen.';
+        return 'Az oldal teteje: fő ígéret (cím), alcím és egy gomb, amely a kvízhez, az űrlaphoz vagy a foglaláshoz visz. Opcionális kép a médiatárból (mobilon a cím alatt, nagy képernyőn mellette). Landingenként egy, az első helyen.';
     }
 
     public static function textFields(): array
@@ -35,6 +35,7 @@ class HeroBlock extends Block
     {
         return [
             'button_target' => Field::link('Gomb célja'),
+            'image' => Field::image('Háttérkép'),
         ];
     }
 

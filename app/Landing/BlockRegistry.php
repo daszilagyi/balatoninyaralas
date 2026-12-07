@@ -9,6 +9,7 @@ use App\Landing\Blocks\CtaBlock;
 use App\Landing\Blocks\FactsBlock;
 use App\Landing\Blocks\FaqBlock;
 use App\Landing\Blocks\FormBlock;
+use App\Landing\Blocks\GalleryBlock;
 use App\Landing\Blocks\HeroBlock;
 use App\Landing\Blocks\OfferBlock;
 use App\Landing\Blocks\QuizBlock;
@@ -27,6 +28,7 @@ final class BlockRegistry
         AudienceBlock::class,
         FactsBlock::class,
         FaqBlock::class,
+        GalleryBlock::class,
         OfferBlock::class,
         QuizBlock::class,
         FormBlock::class,

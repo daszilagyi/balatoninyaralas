@@ -3,6 +3,7 @@
 namespace App\Landing;
 
 use App\Landing\Blocks\Block;
+use App\Models\Image;
 use App\Support\Site;
 
 /**
@@ -126,6 +127,7 @@ final class LandingSchema
 
         $language = self::languageName($locale);
         $missing = [];
+        $images = [];
 
         $types = array_map(fn (mixed $block) => is_array($block) ? ($block['type'] ?? null) : null, $blocks);
         if (in_array('quiz', $types, true) && ! in_array('form', $types, true)) {
@@ -149,6 +151,17 @@ final class LandingSchema
 
             foreach ($class::missing($blockData, $text) as $name => $message) {
                 $missing["{$prefix}.{$name}"] ??= "{$where}, {$language} szöveg: {$message}";
+            }
+
+            $images += self::imagePaths($class::dataFields(), $blockData, "blocks.{$index}.data", $where);
+        }
+
+        // Képek alt szövege: a képnél (médiatár) kell megadni, nyelvenként.
+        $found = Image::lookup(array_values(array_map(fn (array $image) => $image['id'], $images)));
+        foreach ($images as $key => $image) {
+            $model = $found->get($image['id']);
+            if ($model !== null && $model->altText($locale) === null) {
+                $missing[$key] ??= "{$image['where']}: a(z) „{$model->title}” kép leírása (alt szöveg) hiányzik ({$language}). A médiatárban pótolható.";
             }
         }
 
@@ -353,6 +366,15 @@ final class LandingSchema
                     ? null
                     : "egész szám kell {$field->minItems} és {$field->max} között.";
 
+            case Field::Image:
+                if (! is_int($value)) {
+                    return 'a kép azonosítóját (számot) kell megadni a médiatárból.';
+                }
+
+                return Image::query()->whereKey($value)->exists()
+                    ? null
+                    : "nincs {$value} azonosítójú kép a médiatárban.";
+
             case Field::Link:
                 return self::linkError($value, $types);
 
@@ -408,6 +430,53 @@ final class LandingSchema
         return $allowed
             ? null
             : 'csak oldalon belüli horgony (pl. #offer) vagy https-cím lehet ezekre az oldalakra: '.implode(', ', $hosts).'.';
+    }
+
+    /**
+     * A blokkokban használt képek azonosítói (élő változat vagy munkapéldány blokkjaiból).
+     *
+     * @return list<int>
+     */
+    public static function imageIds(mixed $blocks): array
+    {
+        if (! is_array($blocks)) {
+            return [];
+        }
+
+        $ids = [];
+        foreach (array_values($blocks) as $block) {
+            $class = is_array($block) ? BlockRegistry::find($block['type'] ?? null) : null;
+            if ($class !== null) {
+                $data = is_array($block['data'] ?? null) ? $block['data'] : [];
+                foreach (self::imagePaths($class::dataFields(), $data, '', '') as $image) {
+                    $ids[] = $image['id'];
+                }
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * @param  array<string, Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, array{id: int, where: string}>
+     */
+    private static function imagePaths(array $fields, array $values, string $prefix, string $where): array
+    {
+        $found = [];
+        foreach ($fields as $name => $field) {
+            $value = $values[$name] ?? null;
+            if ($field->type === Field::Image && is_int($value)) {
+                $found["{$prefix}.{$name}"] = ['id' => $value, 'where' => "{$where}, „{$field->label}”"];
+            } elseif ($field->type === Field::List && is_array($value) && array_is_list($value)) {
+                foreach ($value as $position => $item) {
+                    $found += self::imagePaths($field->item, is_array($item) ? $item : [], "{$prefix}.{$name}.{$position}", "{$where}, „{$field->label}” ".($position + 1).'. elem');
+                }
+            }
+        }
+
+        return $found;
     }
 
     /**
@@ -484,7 +553,7 @@ final class LandingSchema
         }
 
         // Az űrlapok a számot szövegként küldik.
-        if ($field->type === Field::Number) {
+        if ($field->type === Field::Number || $field->type === Field::Image) {
             $value = trim($value);
 
             return $value === '' ? $field->default : (ctype_digit($value) ? (int) $value : $value);

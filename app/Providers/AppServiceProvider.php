@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Image;
 use App\Models\Landing;
 use App\Models\LandingSubmission;
 use App\Models\Page;
@@ -10,8 +11,11 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Spatie\MediaLibrary\Conversions\Events\ConversionHasBeenCompletedEvent;
+use Spatie\MediaLibrary\MediaCollections\Events\MediaHasBeenAddedEvent;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -33,11 +37,25 @@ class AppServiceProvider extends ServiceProvider
             'page' => Page::class,
             'landing' => Landing::class,
             'landing_submission' => LandingSubmission::class,
+            'image' => Image::class,
             'user' => User::class,
         ]);
 
         // Elrendezések a resources/views/layouts mappából: <x-layouts::site>
         Blade::anonymousComponentPath(resource_path('views/layouts'), 'layouts');
+
+        // Új képfájl: valódi méret (width/height a CLS ellen); az utolsó méretváltozat
+        // elkészülte után az élő oldalak frissítése (a fájl URL-je változott).
+        Event::listen(MediaHasBeenAddedEvent::class, function (MediaHasBeenAddedEvent $event) {
+            if ($event->media->model instanceof Image) {
+                $event->media->model->syncDimensions();
+            }
+        });
+        Event::listen(ConversionHasBeenCompletedEvent::class, function (ConversionHasBeenCompletedEvent $event) {
+            if ($event->media->model instanceof Image && $event->conversion->getName() === 'w'.last(Image::WIDTHS)) {
+                $event->media->model->rebuildPages();
+            }
+        });
 
         // Lead-beküldés: IP-alapú korlát, a kulcs csak hash a gyorsítótárban (IP-t nem tárolunk).
         RateLimiter::for('submissions', function (Request $request) {
