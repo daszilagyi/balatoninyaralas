@@ -3,11 +3,13 @@
 namespace App\Support;
 
 use App\Landing\BlockRegistry;
+use App\Landing\HtmlLanding;
 use App\Landing\LandingSchema;
 use App\Landing\Theme;
 use App\Models\Image;
 use App\Models\Landing;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /**
@@ -29,6 +31,7 @@ class LandingRenderer
             'noindex' => ! Site::indexable() || $landing->setting('noindex'),
             'preview' => false,
             'submit' => ['action' => self::submitUrl($landing), 'test_token' => null],
+            'frame' => $landing->isHtml() ? self::frameUrl($landing, $locale) : null,
         ]);
     }
 
@@ -49,6 +52,7 @@ class LandingRenderer
             'preview' => true,
             // A kitöltés tesztmódban fut: nem küld levelet, a lead is_test jelölést kap.
             'submit' => ['action' => self::submitUrl($landing), 'test_token' => $landing->testToken()],
+            'frame' => $draft->isHtml() ? URL::temporarySignedRoute('landing.frame.preview', now()->addDays(Landing::PREVIEW_DAYS), ['landing' => $landing->getKey(), 'locale' => $locale]) : null,
         ]);
     }
 
@@ -61,6 +65,22 @@ class LandingRenderer
         App::setLocale($locale);
 
         try {
+            if ($context['frame'] !== null) {
+                return view('landing.html-shell', [
+                    'locale' => $locale,
+                    'title' => (string) $landing->title[$locale],
+                    'metaDescription' => $landing->meta_description[$locale] ?? null,
+                    'brand' => config('site.brands.'.$landing->brand, []),
+                    'bridge' => [
+                        'action' => $context['submit']['action'],
+                        'test_token' => $context['submit']['test_token'],
+                        'locale' => $locale,
+                        'events' => HtmlLanding::TRACK_EVENTS,
+                    ],
+                    ...$context,
+                ])->render();
+            }
+
             $blocks = $this->blocks($landing->blocks ?? [], $locale);
 
             return view('landing.show', [
@@ -131,6 +151,16 @@ class LandingRenderer
         $subtitle = trim(preg_replace('/\s+/u', ' ', (string) ($hero['text']['subtitle'] ?? '')));
 
         return $subtitle === '' ? null : Str::limit($subtitle, 155);
+    }
+
+    /** A saját HTML keretének webcíme (élő változat); a változat-azonosító frissíti a gyorsítótárat. */
+    public static function frameUrl(Landing $landing, string $locale): string
+    {
+        return route('landing.frame', [
+            'landing' => $landing->getKey(),
+            'locale' => $locale,
+            'version' => HtmlLanding::version((string) ($landing->html[$locale] ?? '')),
+        ]);
     }
 
     /** A lead-űrlap beküldési címe (abszolút, mert statikus oldalról megy). */

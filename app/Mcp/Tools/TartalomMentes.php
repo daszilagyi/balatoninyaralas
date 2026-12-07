@@ -19,13 +19,13 @@ use Laravel\Mcp\Server\Attributes\Name;
 class TartalomMentes extends McpTool
 {
     /** @var list<string> */
-    private const TOP_LEVEL = ['title', 'slug', 'meta_description', 'brand', 'blocks', 'theme', 'settings'];
+    private const TOP_LEVEL = ['title', 'slug', 'meta_description', 'brand', 'blocks', 'theme', 'settings', 'html', 'email'];
 
     public function schema(JsonSchema $schema): array
     {
         return [
             'id' => $schema->integer()->description('Meglévő landing azonosítója; új landingnél hagyd üresen.'),
-            'tartalom' => $schema->object()->description('A landing (vagy módosításnál a változó felső szintű részei): title, slug, meta_description, brand, blocks, theme, settings.')->required(),
+            'tartalom' => $schema->object()->description('A landing (vagy módosításnál a változó felső szintű részei): title, slug, meta_description, brand, blocks, theme, settings – vagy saját HTML-es landingnél html és email (lásd szabalyok → html).')->required(),
         ];
     }
 
@@ -43,7 +43,15 @@ class TartalomMentes extends McpTool
 
         $isNew = $request->get('id') === null;
         $landing = $isNew ? new Landing : $this->landing($request);
-        $data = $isNew ? $input : array_replace($landing->workingCopy(), $input);
+        $current = $landing->workingCopy();
+        $data = $isNew ? $input : array_replace($current, $input);
+
+        // A nyelvenkénti HTML és levélszöveg: a meg nem adott nyelvek megmaradnak.
+        foreach (['html', 'email'] as $field) {
+            if (! $isNew && is_array($input[$field] ?? null) && ! array_is_list($input[$field]) && is_array($current[$field] ?? null)) {
+                $data[$field] = array_replace($current[$field], $input[$field]);
+            }
+        }
 
         $landing = app(SaveDraft::class)->handle($landing, $data, Actor::mcp($user));
 

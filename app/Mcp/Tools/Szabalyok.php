@@ -2,8 +2,10 @@
 
 namespace App\Mcp\Tools;
 
+use App\Actions\StoreSubmission;
 use App\Catalog\CatalogType;
 use App\Landing\BlockRegistry;
+use App\Landing\HtmlLanding;
 use App\Landing\LandingSchema;
 use App\Landing\Theme;
 use App\Models\User;
@@ -76,6 +78,7 @@ class Szabalyok extends McpTool
                 'image' => 'Kép azonosítója a médiatárból (szám, kep_id). Meglévő képek: kepek_listaja; új kép webcímről: kep_feltoltes; a felhasználó saját gépéről vagy telefonjáról: kep_feltolto_link. A kép leírását (alt szöveg) a képnél kell megadni a landing minden nyelvén (kep_feltoltes / kep_modositas), különben az a nyelv nem teljes.',
             ],
             'blokkok' => array_map(fn (string $block) => $block::describe(), BlockRegistry::all()),
+            'html' => self::htmlRules(),
             'katalogus' => [
                 'leiras' => 'Szállástípusok és programok, amelyekre a landingek ajánlata és a nyaralásterv épül. Tétel: {kulcs, tipus, data: {nyelvfüggetlen mezők}, text: {nyelv: {szövegek}}, aktiv, forras, ellenorizve}. Eszközök: katalogus_lista, katalogus_mentes, katalogus_jovahagyas; verziók: verziok_lista katalogus_kulcs-csal.',
                 'szabalyok' => [
@@ -94,9 +97,78 @@ class Szabalyok extends McpTool
             'tiltasok' => [
                 'Nem ígérhetsz olyan árat, kedvezményt, határidőt vagy szolgáltatást, amit a felhasználó nem adott meg.',
                 'Nincs kitalált vélemény, értékelés, díj vagy statisztika.',
-                'Nincs nyers HTML, szkript, stílus, külső kép- vagy betűtípus-cím.',
+                'Blokkos landingen nincs nyers HTML, szkript vagy stílus; saját HTML csak a html mezőben, az ott leírt szabályokkal.',
+                'Külső kép-, betűtípus-, szkript- vagy stíluscím sehol nem lehet (a képek a médiatárból jönnek).',
                 'Személyes adatot (leadek nevét, e-mail-címét) nem kérhetsz le és nem írhatsz az oldalra.',
             ],
         ]);
+    }
+
+    /**
+     * A saját HTML-es landing szabályai és a beküldés szerződése.
+     *
+     * @return array<string, mixed>
+     */
+    private static function htmlRules(): array
+    {
+        $brands = collect(config('site.brands'))->map(fn (array $brand) => array_filter([
+            'nev' => $brand['name'] ?? null,
+            'adatkezelo' => $brand['controller'] ?? null,
+            'adatkezelesi_tajekoztato' => $brand['privacy_url'] ?? null,
+        ]))->all();
+
+        return [
+            'mikor' => 'Ha a felhasználó egyedi kinézetű vagy interaktív oldalt kér (tervező, kalkulátor, több lépéses kvíz saját eredménnyel), amit a blokkok nem tudnak. Egyszerű kampányoldalhoz a blokkos landing jobb (gyorsabb, automatikusan fordítás- és mobilellenőrzött).',
+            'szerkezet' => 'tartalom_mentes: {"title": {"hu": "..."}, "slug": {"hu": "..."}, "meta_description": {"hu": "..."}, "html": {"hu": "<!DOCTYPE html>…teljes oldal…"}, "email": {"hu": {"subject": "...", "body": "..."}}, "blocks": []}. Nyelvenként külön teljes HTML; egy nyelv csak akkor jelenik meg, ha van HTML-je. Legfeljebb '.(HtmlLanding::MAX_BYTES / 1000).' KB nyelvenként. Kisebb javítás: html_modositas (szövegcsere).',
+            'futtatas' => 'Az oldal lezárt keretben fut a landing címén: a szkriptek és stílusok az oldalba írva működnek, de hálózatra nem küldhet (fetch, űrlap-action nem megy), a localStorage/sessionStorage és a sütik nem érhetők el (try/catch-csel kezeld), külső fájl nem töltődik be. Linkek: belső horgony (#...) működik; külső oldalt target="_blank" (új lap) vagy target="_top" nyisson.',
+            'kuldes' => [
+                'hivas' => 'window.mbh.submit({first_name, email, phone, party_size, arrival_date, message, callback, consent_privacy, consent_marketing, answers, segment, score, result_key, result_summary, plan}) → Promise. Siker: {ok: true}. Hiba: a Promise elutasítva {ok: false, message, errors: {mezo: [üzenet]}} – a message-et és a mezőhibákat mutasd meg a látogatónak.',
+                'kotelezo' => 'email, és consent_privacy: true (a látogató maga pipálja be az adatkezelési hozzájárulást, a tájékoztató linkjével). A marketing-hozzájárulás (consent_marketing) külön, előre be nem pipált jelölőnégyzet.',
+                'mezok' => [
+                    'first_name' => 'Keresztnév (legfeljebb 100 karakter).',
+                    'phone' => 'Telefonszám (számjegyek, szóköz, + ( ) / . -).',
+                    'party_size' => 'Létszám, egész szám 1–30.',
+                    'arrival_date' => 'Érkezés ÉÉÉÉ-HH-NN alakban, nem múltbeli.',
+                    'message' => 'Üzenet, legfeljebb 2000 karakter.',
+                    'callback' => 'true, ha visszahívást kér (akkor a telefonszámot is kérd).',
+                    'answers' => 'A kvízválaszok: {"kulcs": "valasz"} vagy {"kulcs": ["valasz1", "valasz2"]}; kulcs: kisbetű, szám, aláhúzás; legfeljebb '.StoreSubmission::MAX_FREE_ANSWERS.' kérdés, kérdésenként legfeljebb '.StoreSubmission::MAX_FREE_VALUES.' válasz, válaszonként '.StoreSubmission::MAX_FREE_LENGTH.' karakter.',
+                    'segment' => 'Szegmens a kampány-összesítőhöz (pl. "kisgyerek_foszezon"), legfeljebb 60 karakter.',
+                    'score' => 'Lead-pontszám, egész szám.',
+                    'result_key' => 'Az eredmény kulcsa (pl. az ajánlott szállás: "premium").',
+                    'result_summary' => 'Egy mondatos eredmény a levélbe és az értesítőbe (pl. "Nektek a Premium mobilházat ajánljuk."), legfeljebb 500 karakter.',
+                    'plan' => 'A terv sorai a köszönőlevélbe: szöveglista, legfeljebb '.StoreSubmission::MAX_PLAN_LINES.' sor, soronként '.StoreSubmission::MAX_PLAN_LINE.' karakter (pl. "1. nap – délelőtt: Érkezés; délután: Strand; este: Naplemente-séta").',
+                ],
+                'utana' => 'A platform eltárolja a kitöltést, köszönőlevelet küld a látogatónak (email.{nyelv}.subject/body + result_summary + plan), és értesíti az értékesítést. Az eredményt/tervet az oldal maga mutatja meg a sikeres küldés után.',
+                'meres' => 'window.mbh.track("esemeny") – engedélyezett: '.implode(', ', HtmlLanding::TRACK_EVENTS).'. A "lead" eseményt a platform maga küldi sikeres beküldéskor.',
+                'elonezet' => 'Az előnézeti linken a beküldés tesztként tárolódik, levél nem megy ki; window.mbh.preview ilyenkor true.',
+            ],
+            'kepek' => 'Csak a médiatár képei (kepek_listaja → a kép webcíme), vagy az oldalba írt SVG / data: kép. Külső képcím nem töltődik be.',
+            'betuk' => self::fonts(),
+            'markak' => $brands,
+            'kotelezo_elemek' => [
+                'Lábléc a márkanévvel, az adatkezelő nevével és az adatkezelési tájékoztató linkjével (target="_blank").',
+                'Mobilon 375 px szélességben is vízszintes görgetés nélkül működjön; a gombok legalább 44 px magasak; billentyűzettel is használható legyen.',
+                'Ne maradjon benne prototípus-szalag, teszt-felirat, admin-nézet vagy más, csak a fejlesztésnek szóló rész.',
+            ],
+        ];
+    }
+
+    /**
+     * A saját tárhelyes betűkészlet (public/fonts/fonts.css), ha van.
+     *
+     * @return array<string, mixed>|string
+     */
+    private static function fonts(): array|string
+    {
+        $families = config('site.fonts', []);
+        if ($families === []) {
+            return 'Rendszerbetű: font-family: system-ui, sans-serif. Google Fonts és más külső betű nem tölthető be.';
+        }
+
+        return [
+            'betoltes' => '<link rel="stylesheet" href="'.rtrim((string) config('app.url'), '/').'/fonts/fonts.css">',
+            'csaladok' => $families,
+            'megjegyzes' => 'Más betű (Google Fonts, külső cím) nem tölthető be; tartaléknak mindig add meg: system-ui, sans-serif.',
+        ];
     }
 }

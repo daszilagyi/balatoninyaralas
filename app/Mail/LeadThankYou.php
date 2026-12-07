@@ -14,7 +14,7 @@ use Illuminate\Queue\SerializesModels;
 
 /**
  * Köszönő levél a látogatónak, a kitöltés nyelvén. A szöveg a landing űrlapblokkjából
- * jön (email_body, különben success_body); marketing-hozzájárulásnál leiratkozó linkkel.
+ * jön (email_body, különben success_body), saját HTML-es landingnél a landing email-szövegeiből; marketing-hozzájárulásnál leiratkozó linkkel.
  */
 class LeadThankYou extends Mailable implements ShouldQueue
 {
@@ -54,7 +54,10 @@ class LeadThankYou extends Mailable implements ShouldQueue
                 'name' => $this->submission->name,
                 'title' => $text['success_title'] ?? __('Köszönjük, megkaptuk!'),
                 'body' => $text['email_body'] ?? $text['success_body'] ?? __('Hamarosan jelentkezünk a megadott e-mail-címen.'),
-                'answers' => $this->submission->readableAnswers(),
+                // Saját HTML-es landingnél a válaszkulcsok nem olvashatók: ott az eredmény és a terv megy.
+                'answers' => $this->submission->landing?->isHtml() ? [] : $this->submission->readableAnswers(),
+                'resultSummary' => $this->submission->details['result_summary'] ?? null,
+                'plan' => (array) ($this->submission->details['plan'] ?? []),
                 'brand' => $this->brand(),
                 'unsubscribeUrl' => $this->submission->hasMarketingConsent() ? $this->submission->unsubscribeUrl() : null,
             ],
@@ -68,6 +71,13 @@ class LeadThankYou extends Mailable implements ShouldQueue
      */
     private function formText(): array
     {
+        $landing = $this->submission->landing;
+        if ($landing?->isHtml()) {
+            $email = (array) ($landing->email[$this->submission->locale] ?? []);
+
+            return array_filter(['success_title' => $email['subject'] ?? null, 'email_body' => $email['body'] ?? null], 'is_string');
+        }
+
         $form = collect($this->submission->landing?->blocks ?? [])->firstWhere('type', 'form');
 
         return array_filter((array) ($form['text'][$this->submission->locale] ?? []), 'is_string');

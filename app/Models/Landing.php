@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Contracts\HasStructuredContent;
 use App\Contracts\Publishable;
 use App\Enums\ContentStatus;
+use App\Landing\HtmlLanding;
 use App\Landing\LandingSchema;
 use App\Landing\Theme;
 use App\Models\Concerns\HasWorkingCopy;
@@ -17,14 +18,16 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /**
- * Kampányoldal (landing) előre gyártott blokkokból. Út: /ajanlat/{slug}, /en/offer/{slug}.
+ * Kampányoldal (landing) előre gyártott blokkokból, vagy saját HTML-ből (lezárt keretben). Út: /ajanlat/{slug}, /en/offer/{slug}.
  *
  * A munkapéldány alakja:
  *   title, slug, meta_description – nyelvkulcsos szövegek,
  *   brand – márka/adatkezelő kulcsa (config/site.php → brands),
  *   blocks – [{type, data, text: {nyelv: {mező: érték}}}],
  *   theme – {preset, accent},
- *   settings – {noindex, language_switcher}.
+ *   settings – {noindex, language_switcher},
+ *   html – saját HTML nyelvenként (ilyenkor blocks üres; lásd HtmlLanding),
+ *   email – köszönőlevél nyelvenként {subject, body} (saját HTML-es landinghez).
  *
  * @property array<string, ?string>|null $title
  * @property array<string, ?string>|null $meta_description
@@ -32,6 +35,8 @@ use Illuminate\Support\Str;
  * @property list<array<string, mixed>>|null $blocks
  * @property array<string, mixed>|null $theme
  * @property array<string, mixed>|null $settings
+ * @property array<string, ?string>|null $html
+ * @property array<string, mixed>|null $email
  * @property ContentStatus $status
  * @property array<string, mixed>|null $draft
  * @property ?Carbon $published_at
@@ -64,6 +69,8 @@ class Landing extends Model implements HasStructuredContent, Publishable
             'blocks' => 'array',
             'theme' => 'array',
             'settings' => 'array',
+            'html' => 'array',
+            'email' => 'array',
             'draft' => 'array',
             'status' => ContentStatus::class,
             'published_at' => 'datetime',
@@ -92,7 +99,7 @@ class Landing extends Model implements HasStructuredContent, Publishable
 
     public static function plainFields(): array
     {
-        return ['brand', 'blocks', 'theme', 'settings'];
+        return ['brand', 'blocks', 'theme', 'settings', 'html', 'email'];
     }
 
     public static function urlPathFor(array $data, string $locale): ?string
@@ -118,13 +125,17 @@ class Landing extends Model implements HasStructuredContent, Publishable
     {
         $data['blocks'] = LandingSchema::prepareBlocks($data['blocks']);
         $data['settings'] = LandingSchema::prepareSettings($data['settings']);
+        $data['html'] = HtmlLanding::prepare($data['html'] ?? null);
+        $data['email'] = HtmlLanding::prepareEmail($data['email'] ?? null);
 
         return $data;
     }
 
     public static function structureErrors(array $data): array
     {
-        return LandingSchema::errors($data);
+        return HtmlLanding::isHtml($data)
+            ? [...HtmlLanding::errors($data), ...array_diff_key(LandingSchema::errors($data), ['blocks' => true])]
+            : [...LandingSchema::errors($data), ...HtmlLanding::errors($data)];
     }
 
     public static function missingMessages(array $data, string $locale): array
@@ -137,7 +148,7 @@ class Landing extends Model implements HasStructuredContent, Publishable
             $messages["{$field}.{$locale}"] = 'Hiányzik '.($labels[$field] ?? $field)." ({$language}).";
         }
 
-        return $messages + LandingSchema::missing($data, $locale);
+        return $messages + (HtmlLanding::isHtml($data) ? HtmlLanding::missing($data, $locale) : LandingSchema::missing($data, $locale));
     }
 
     public static function missingFields(array $data, string $locale): array
@@ -161,6 +172,8 @@ class Landing extends Model implements HasStructuredContent, Publishable
             'blocks' => $this->blocks ?? [],
             'theme' => $this->theme,
             'settings' => $this->settings,
+            'html' => $this->html,
+            'email' => $this->email,
         ];
     }
 
@@ -172,6 +185,14 @@ class Landing extends Model implements HasStructuredContent, Publishable
         $this->blocks = $data['blocks'];
         $this->theme = $data['theme'];
         $this->settings = $data['settings'];
+        $this->html = $data['html'] ?? null;
+        $this->email = $data['email'] ?? null;
+    }
+
+    /** Saját HTML-ből áll-e (az élő változat szerint). */
+    public function isHtml(): bool
+    {
+        return HtmlLanding::isHtml(['html' => $this->html]);
     }
 
     /** A cím a munkapéldányból (admin-táblázathoz), magyarul. */

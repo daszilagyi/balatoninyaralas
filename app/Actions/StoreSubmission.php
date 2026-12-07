@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\RevisionEvent;
 use App\Landing\Blocks\FormBlock;
 use App\Landing\Blocks\QuizBlock;
+use App\Landing\HtmlLanding;
 use App\Landing\ResultPayload;
 use App\Models\Landing;
 use App\Models\LandingSubmission;
@@ -21,6 +22,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - Élő kitöltésnél a landing **aktuális élő** változata szerint ellenőriz (ismeretlen
  *   kérdés- vagy válaszkulcs → elutasítás); tesztkitöltésnél (előnézet) a munkapéldány szerint.
  * - A hibaüzenetek a látogató nyelvén jönnek (lang/<nyelv>.json).
+ * - Saját HTML-es landingnél a válaszok szabad szerkezetűek (kulcs → szöveg vagy szöveglista,
+ *   méretkorláttal), az eredményt (szegmens, pont, eredmény, terv) maga az oldal számolja.
  * - Csapdamező kitöltésekor nem tárol, de sikert mutat (a robot ne tanuljon belőle).
  */
 class StoreSubmission
@@ -40,7 +43,21 @@ class StoreSubmission
         'party_size' => 'Hányan érkeztek?',
         'arrival_date' => 'Tervezett érkezés',
         'message' => 'Üzenet',
+        'result_summary' => 'Eredmény',
+        'plan' => 'Terv',
     ];
+
+    /** Saját HTML-es landing: legfeljebb ennyi válasz, válaszonként ennyi elem, elemenként ennyi karakter. */
+    public const MAX_FREE_ANSWERS = 40;
+
+    public const MAX_FREE_VALUES = 20;
+
+    public const MAX_FREE_LENGTH = 300;
+
+    /** A terv legfeljebb ennyi sor (pl. naponként egy), soronként ennyi karakter. */
+    public const MAX_PLAN_LINES = 31;
+
+    public const MAX_PLAN_LINE = 500;
 
     /**
      * @param  array<string, mixed>  $input
@@ -59,7 +76,10 @@ class StoreSubmission
             ? Landing::isComplete($data, $locale)
             : $landing->isLiveIn($locale);
 
-        $form = collect($data['blocks'] ?? [])->firstWhere('type', 'form');
+        $isHtml = HtmlLanding::isHtml($data);
+        $form = $isHtml
+            ? ['data' => ['callback' => true, 'marketing' => true]]
+            : collect($data['blocks'] ?? [])->firstWhere('type', 'form');
         if (! $available || $form === null) {
             throw new NotFoundHttpException;
         }
@@ -72,15 +92,15 @@ class StoreSubmission
         App::setLocale($locale);
 
         try {
-            $fields = FormBlock::fields($form['data'] ?? []);
-            $quiz = collect($data['blocks'])->firstWhere('type', 'quiz');
-            $valid = $this->validate($input, $fields, $quiz);
+            $fields = $isHtml ? HtmlLanding::FORM_FIELDS : FormBlock::fields($form['data'] ?? []);
+            $quiz = $isHtml ? null : collect($data['blocks'])->firstWhere('type', 'quiz');
+            $valid = $this->validate($input, $fields, $quiz, $isHtml);
         } finally {
             App::setLocale($previous);
         }
 
         // Szabálymotor: a szerver dönt az eredményről és az ajánlott szállásról.
-        $evaluated = ResultPayload::evaluate($data, $valid['answers'] ?? []);
+        $evaluated = $isHtml ? null : ResultPayload::evaluate($data, $valid['answers'] ?? []);
         $this->result = $evaluated === null ? null : ResultPayload::build($evaluated['block'], $evaluated['outcome'], $locale);
 
         $consentAt = now()->toIso8601String();
@@ -96,7 +116,7 @@ class StoreSubmission
             'email' => mb_strtolower($valid['email']),
             'email_hash' => LandingSubmission::emailHash($valid['email']),
             'phone' => $valid['phone'] ?? null,
-            'details' => array_filter(Arr::only($valid, ['party_size', 'arrival_date', 'message']), fn ($value) => filled($value)) ?: null,
+            'details' => array_filter(Arr::only($valid, ['party_size', 'arrival_date', 'message', 'result_summary', 'plan']), fn ($value) => filled($value)) ?: null,
             'consents' => [
                 'privacy' => ['at' => $consentAt, 'version' => $version],
                 'marketing' => ($form['data']['marketing'] ?? true) && ($valid['consent_marketing'] ?? false)
@@ -104,7 +124,9 @@ class StoreSubmission
                     : null,
             ],
             'callback_requested' => ($form['data']['callback'] ?? false) && ($valid['callback'] ?? false),
-            'result_key' => $evaluated['outcome']['key'] ?? null,
+            'segment' => $valid['segment'] ?? null,
+            'score' => $valid['score'] ?? null,
+            'result_key' => $isHtml ? ($valid['result_key'] ?? null) : ($evaluated['outcome']['key'] ?? null),
             'utm' => array_filter(Arr::only($valid, self::UTM_FIELDS), fn ($value) => filled($value)) ?: null,
             'is_test' => $isTest,
         ])->save();
@@ -123,7 +145,7 @@ class StoreSubmission
      * @param  array<string, mixed>|null  $quiz
      * @return array<string, mixed>
      */
-    private function validate(array $input, array $fields, ?array $quiz): array
+    private function validate(array $input, array $fields, ?array $quiz, bool $isHtml = false): array
     {
         $rules = [
             'consent_privacy' => ['accepted'],
@@ -132,6 +154,17 @@ class StoreSubmission
         ];
         foreach (self::UTM_FIELDS as $utm) {
             $rules[$utm] = ['nullable', 'string', 'max:100'];
+        }
+
+        if ($isHtml) {
+            $rules += [
+                'segment' => ['nullable', 'string', 'max:60'],
+                'score' => ['nullable', 'integer', 'between:-100000,100000'],
+                'result_key' => ['nullable', 'string', 'max:60'],
+                'result_summary' => ['nullable', 'string', 'max:500'],
+                'plan' => ['nullable', 'array', 'list', 'max:'.self::MAX_PLAN_LINES],
+                'plan.*' => ['string', 'max:'.self::MAX_PLAN_LINE],
+            ];
         }
 
         foreach ($fields as $name => $required) {
@@ -160,20 +193,68 @@ class StoreSubmission
             'after_or_equal' => __('Az érkezés nem lehet a múltban.'),
             'string' => __('Érvénytelen érték.'),
             'boolean' => __('Érvénytelen érték.'),
+            'array' => __('Érvénytelen érték.'),
+            'list' => __('Érvénytelen érték.'),
+            'score.between' => __('Érvénytelen érték.'),
+            'score.integer' => __('Érvénytelen érték.'),
+            'plan.max' => __('Ez túl hosszú.'),
         ]);
 
         $answers = [];
-        $validator->after(function ($validator) use ($input, $quiz, &$answers) {
-            $answers = $this->answers($input['answers'] ?? null, $quiz, $validator->errors());
+        $validator->after(function ($validator) use ($input, $quiz, $isHtml, &$answers) {
+            $answers = $isHtml
+                ? $this->freeAnswers($input['answers'] ?? null, $validator->errors())
+                : $this->answers($input['answers'] ?? null, $quiz, $validator->errors());
         });
 
         $valid = $validator->validate();
         if (isset($valid['party_size'])) {
             $valid['party_size'] = (int) $valid['party_size'];
         }
+        if (isset($valid['score'])) {
+            $valid['score'] = (int) $valid['score'];
+        }
         $valid['answers'] = $answers ?: null;
 
         return $valid;
+    }
+
+    /**
+     * Saját HTML-es landing válaszai: kulcs (kisbetű, szám, aláhúzás) → szöveg vagy szöveglista.
+     *
+     * @return array<string, string|list<string>>
+     */
+    private function freeAnswers(mixed $input, MessageBag $errors): array
+    {
+        if ($input === null || $input === []) {
+            return [];
+        }
+
+        $valid = is_array($input) && ! array_is_list($input) && count($input) <= self::MAX_FREE_ANSWERS;
+        $answers = [];
+
+        foreach ($valid ? $input : [] as $key => $value) {
+            $values = is_array($value) ? $value : [$value];
+            $valid = preg_match('/^[a-z][a-z0-9_]{0,59}$/', (string) $key) === 1
+                && array_is_list($values)
+                && count($values) <= self::MAX_FREE_VALUES
+                && array_filter($values, fn (mixed $item) => ! (is_string($item) || is_int($item) || is_float($item)) || mb_strlen((string) $item) > self::MAX_FREE_LENGTH) === [];
+
+            if (! $valid) {
+                break;
+            }
+
+            $values = array_map(fn (mixed $item) => trim((string) $item), $values);
+            $answers[$key] = is_array($value) ? $values : $values[0];
+        }
+
+        if (! $valid) {
+            $errors->add('answers', __('A válaszok formátuma hibás.'));
+
+            return [];
+        }
+
+        return $answers;
     }
 
     /**

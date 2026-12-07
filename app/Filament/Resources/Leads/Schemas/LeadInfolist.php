@@ -29,7 +29,7 @@ class LeadInfolist
                         TextEntry::make('details_readable')
                             ->label('További adatok')
                             ->state(fn (LandingSubmission $record) => collect($record->details ?? [])
-                                ->map(fn ($value, string $key) => (StoreSubmission::FIELD_LABELS[$key] ?? $key).': '.$value)
+                                ->map(fn ($value, string $key) => (StoreSubmission::FIELD_LABELS[$key] ?? $key).': '.(is_array($value) ? implode(' | ', $value) : $value))
                                 ->values()
                                 ->all())
                             ->listWithLineBreaks()
