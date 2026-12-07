@@ -94,6 +94,11 @@ final class LandingSchema
         $language = self::languageName($locale);
         $missing = [];
 
+        $types = array_map(fn (mixed $block) => is_array($block) ? ($block['type'] ?? null) : null, $blocks);
+        if (in_array('quiz', $types, true) && ! in_array('form', $types, true)) {
+            $missing['blocks'] = 'A kvíz válaszait az űrlap küldi el: tegyél az oldalra egy „Lead-űrlap” (form) blokkot is.';
+        }
+
         foreach (array_values($blocks) as $index => $block) {
             $class = is_array($block) ? BlockRegistry::find($block['type'] ?? null) : null;
             if ($class === null) {
@@ -104,11 +109,7 @@ final class LandingSchema
             $blockData = is_array($block['data'] ?? null) ? $block['data'] : [];
             $text = is_array($block['text'][$locale] ?? null) ? $block['text'][$locale] : [];
 
-            foreach ($class::dataFields() as $name => $field) {
-                if ($field->required && $field->isEmpty($blockData[$name] ?? null)) {
-                    $missing["blocks.{$index}.data.{$name}"] = "{$where}, „{$field->label}”: nincs megadva.";
-                }
-            }
+            $missing += self::missingFields($class::dataFields(), $blockData, "blocks.{$index}.data", $where);
 
             $prefix = "blocks.{$index}.text.{$locale}";
             $missing += self::missingFields($class::textFields(), $text, $prefix, "{$where}, {$language} szöveg");
@@ -147,7 +148,11 @@ final class LandingSchema
             $blocks,
         )));
 
-        $errors = [];
+        $errors = self::compositionErrors($types);
+
+        /** Blokkszintű szabályok hibái: a mezőhibák elsőbbséget kapnak ugyanazon a kulcson. */
+        $blockLevel = [];
+
         foreach ($blocks as $index => $block) {
             $number = $index + 1;
 
@@ -169,6 +174,11 @@ final class LandingSchema
 
             foreach (array_diff(array_keys($block), self::BLOCK_KEYS) as $key) {
                 $errors["blocks.{$index}.{$key}"] = "{$where}: ismeretlen beállítás „{$key}”. Egy blokkban csak type, data és text lehet.";
+            }
+
+            $blockText = is_array($block['text'] ?? null) ? array_filter($block['text'], 'is_array') : [];
+            foreach ($class::errors(is_array($block['data'] ?? null) ? $block['data'] : [], $blockText) as $key => $message) {
+                $blockLevel["blocks.{$index}.{$key}"] = "{$where}: {$message}";
             }
 
             if (array_key_exists('data', $block)) {
@@ -199,6 +209,27 @@ final class LandingSchema
                     $where.', '.self::languageName($locale).' szöveg',
                     $types,
                 );
+            }
+        }
+
+        return $errors + $blockLevel;
+    }
+
+    /**
+     * Az oldal összeállításának szabályai: egyedi blokkok, a kvízhez űrlap kell.
+     *
+     * @param  list<string>  $types
+     * @return array<string, string>
+     */
+    private static function compositionErrors(array $types): array
+    {
+        $errors = [];
+        $counts = array_count_values($types);
+
+        foreach ($counts as $type => $count) {
+            $class = BlockRegistry::find($type);
+            if ($class::unique() && $count > 1) {
+                $errors['blocks'] = 'Egy oldalon legfeljebb egy „'.$class::label()."” blokk lehet (most {$count}).";
             }
         }
 
@@ -278,6 +309,16 @@ final class LandingSchema
 
             case Field::Toggle:
                 return is_bool($value) ? null : 'igen (true) vagy nem (false) lehet.';
+
+            case Field::Key:
+                return is_string($value) && preg_match('/^[a-z][a-z0-9_]{0,39}$/', $value)
+                    ? null
+                    : 'rövid gépi azonosító kell: kisbetűvel kezdődik, csak kisbetű, szám és aláhúzás (pl. „utazok”, „kisgyerek_0_6”), legfeljebb 40 karakter.';
+
+            case Field::Number:
+                return is_int($value) && $value >= $field->minItems && $value <= $field->max
+                    ? null
+                    : "egész szám kell {$field->minItems} és {$field->max} között.";
 
             case Field::Link:
                 return self::linkError($value, $types);
@@ -407,6 +448,13 @@ final class LandingSchema
 
         if (! is_string($value)) {
             return $value;
+        }
+
+        // Az űrlapok a számot szövegként küldik.
+        if ($field->type === Field::Number) {
+            $value = trim($value);
+
+            return $value === '' ? $field->default : (ctype_digit($value) ? (int) $value : $value);
         }
 
         $value = match ($field->type) {

@@ -28,6 +28,12 @@ final readonly class Field
 
     public const Toggle = 'toggle';
 
+    /** Gépi azonosító (kvízkérdés, válaszlehetőség): kisbetű, szám, aláhúzás. */
+    public const Key = 'key';
+
+    /** Egész szám a [min, max] tartományban (a max mezőben a felső határ). */
+    public const Number = 'number';
+
     /**
      * @param  list<string>  $options  Choice: a megengedett értékek.
      * @param  array<string, Field>  $item  List: egy elem mezői.
@@ -85,11 +91,22 @@ final readonly class Field
         return new self(self::Toggle, $label, default: $default);
     }
 
+    public static function key(string $label): self
+    {
+        return new self(self::Key, $label, true, 40);
+    }
+
+    public static function number(string $label, int $min, int $max, ?int $default = null): self
+    {
+        return new self(self::Number, $label, max: $max, minItems: $min, default: $default);
+    }
+
     public function isEmpty(mixed $value): bool
     {
         return match ($this->type) {
             self::List => ! is_array($value) || $value === [],
             self::Toggle => false,
+            self::Number => ! is_int($value),
             self::Rich => trim(html_entity_decode(strip_tags((string) (is_string($value) ? $value : '')))) === '',
             default => ! is_string($value) || trim($value) === '',
         };
@@ -108,7 +125,8 @@ final readonly class Field
             'required' => $this->required ?: null,
             'max' => $this->max,
             'options' => $this->options ?: null,
-            'min_items' => $this->minItems ?: null,
+            'min' => $this->type === self::Number ? $this->minItems : null,
+            'min_items' => $this->type === self::List && $this->minItems ? $this->minItems : null,
             'max_items' => $this->maxItems ?: null,
             'default' => $this->default,
             'item' => $this->item ? array_map(fn (Field $field) => $field->describe(), $this->item) : null,

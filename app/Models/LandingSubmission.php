@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\LeadStatus;
+use App\Landing\Blocks\QuizBlock;
+use Database\Factories\LandingSubmissionFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\MassPrunable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * Egy landing kitöltése (lead). A kapcsolattartási adatok titkosítva tárolódnak,
+ * IP-cím nincs. 12 hónap után (tesztkitöltés 30 nap után) automatikusan törlődik.
+ *
+ * @property ?int $landing_id
+ * @property ?int $landing_revision_id
+ * @property string $locale
+ * @property array<string, string|list<string>>|null $answers
+ * @property ?string $name
+ * @property string $email
+ * @property ?string $phone
+ * @property array<string, mixed>|null $details
+ * @property array{privacy: array{at: string, version: string}, marketing: array{at: string, version: string}|null} $consents
+ * @property bool $callback_requested
+ * @property array<string, string>|null $utm
+ * @property LeadStatus $status
+ * @property bool $is_test
+ * @property Carbon $created_at
+ */
+class LandingSubmission extends Model
+{
+    /** @use HasFactory<LandingSubmissionFactory> */
+    use HasFactory, MassPrunable;
+
+    public const RETENTION_MONTHS = 12;
+
+    public const TEST_RETENTION_DAYS = 30;
+
+    /** Csak a StoreSubmission Action ír; tömeges kitöltés nincs. */
+    protected $guarded = ['*'];
+
+    protected $attributes = [
+        'status' => 'new',
+        'is_test' => false,
+        'callback_requested' => false,
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'answers' => 'array',
+            'name' => 'encrypted',
+            'email' => 'encrypted',
+            'phone' => 'encrypted',
+            'details' => 'encrypted:array',
+            'consents' => 'array',
+            'utm' => 'array',
+            'callback_requested' => 'boolean',
+            'is_test' => 'boolean',
+            'status' => LeadStatus::class,
+            'offer_sent_at' => 'datetime',
+        ];
+    }
+
+    public function landing(): BelongsTo
+    {
+        return $this->belongsTo(Landing::class);
+    }
+
+    /**
+     * A megőrzési idő lejárt: a napi `model:prune` törli.
+     *
+     * @return Builder<self>
+     */
+    public function prunable(): Builder
+    {
+        return static::query()->where(fn (Builder $query) => $query
+            ->where('created_at', '<', now()->subMonths(self::RETENTION_MONTHS))
+            ->orWhere(fn (Builder $query) => $query
+                ->where('is_test', true)
+                ->where('created_at', '<', now()->subDays(self::TEST_RETENTION_DAYS))));
+    }
+
+    public function hasMarketingConsent(): bool
+    {
+        return filled($this->consents['marketing'] ?? null);
+    }
+
+    /**
+     * A válaszok olvasható alakban (kérdés => válaszok), a landing élő kvíze szerint
+     * a kitöltés nyelvén; ismeretlen kulcsnál maga a kulcs látszik.
+     *
+     * @return array<string, string>
+     */
+    public function readableAnswers(): array
+    {
+        $quiz = collect($this->landing?->blocks ?? [])->firstWhere('type', 'quiz');
+        $steps = QuizBlock::steps($quiz['data'] ?? []);
+        $texts = $quiz['text'][$this->locale] ?? $quiz['text']['hu'] ?? [];
+
+        $readable = [];
+        foreach ($this->answers ?? [] as $key => $values) {
+            $index = collect($steps)->search(fn (array $step) => ($step['key'] ?? null) === $key);
+            $question = $index === false ? $key : ($texts['steps'][$index]['question'] ?? $key);
+
+            $labels = array_map(function (string $value) use ($steps, $texts, $index) {
+                if ($index === false) {
+                    return $value;
+                }
+                $position = collect($steps[$index]['options'] ?? [])->search(fn (array $option) => ($option['key'] ?? null) === $value);
+
+                return $position === false ? $value : ($texts['steps'][$index]['options'][$position]['label'] ?? $value);
+            }, (array) $values);
+
+            $readable[$question] = implode(', ', $labels);
+        }
+
+        return $readable;
+    }
+}

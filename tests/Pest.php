@@ -105,6 +105,67 @@ function bilingualLanding(array $overrides = []): array
     ], $overrides);
 }
 
+/**
+ * Kétnyelvű landing kvízzel (2 kérdés, a második többválasztós, max. 2) és lead-űrlappal.
+ *
+ * @return array<string, mixed>
+ */
+function quizLanding(): array
+{
+    $data = bilingualLanding();
+    $data['blocks'][] = [
+        'type' => 'quiz',
+        'data' => ['steps' => [
+            ['key' => 'utazok', 'options' => [['key' => 'par'], ['key' => 'csalad']]],
+            ['key' => 'erdekel', 'multi' => true, 'max' => 2, 'options' => [['key' => 'strand'], ['key' => 'tura'], ['key' => 'gasztro']]],
+        ]],
+        'text' => [
+            'hu' => ['title' => 'Kik utaztok?', 'steps' => [
+                ['question' => 'Kik utaznak?', 'options' => [['label' => 'Pár'], ['label' => 'Család']]],
+                ['question' => 'Mi érdekel?', 'options' => [['label' => 'Strand'], ['label' => 'Túra'], ['label' => 'Gasztro']]],
+            ]],
+            'en' => ['title' => 'Who is travelling?', 'steps' => [
+                ['question' => 'Who is travelling?', 'options' => [['label' => 'Couple'], ['label' => 'Family']]],
+                ['question' => 'What are you into?', 'options' => [['label' => 'Beach'], ['label' => 'Hiking'], ['label' => 'Food']]],
+            ]],
+        ],
+    ];
+    $data['blocks'][] = [
+        'type' => 'form',
+        'data' => [
+            'fields' => [['name' => 'first_name', 'required' => true], ['name' => 'email'], ['name' => 'phone'], ['name' => 'party_size']],
+            'callback' => true,
+        ],
+        'text' => [
+            'hu' => ['title' => 'Kérem a tervet', 'submit_label' => 'Küldés', 'success_title' => 'Köszönjük!'],
+            'en' => ['title' => 'Send me the plan', 'submit_label' => 'Send', 'success_title' => 'Thank you!'],
+        ],
+    ];
+
+    return $data;
+}
+
+/**
+ * Érvényes kitöltés a quizLanding()-hez.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function validSubmission(array $overrides = []): array
+{
+    return array_replace([
+        'locale' => 'hu',
+        'first_name' => 'Anna',
+        'email' => 'Anna@Example.com',
+        'phone' => '+36 30 123 4567',
+        'party_size' => '4',
+        'consent_privacy' => '1',
+        'answers' => ['utazok' => 'csalad', 'erdekel' => ['strand', 'gasztro']],
+        'utm_source' => 'facebook',
+        'utm_campaign' => 'tavasz',
+    ], $overrides);
+}
+
 function staticFile(string $relative): string
 {
     return config('site.static_path').'/'.ltrim($relative, '/');

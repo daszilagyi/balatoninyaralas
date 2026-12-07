@@ -9,6 +9,7 @@
     'themeCss' => '',
     'brand' => [],
     'preview' => false,
+    'interactive' => false,
 ])
 <!DOCTYPE html>
 <html lang="{{ \App\Support\Site::hreflang($locale) }}">
@@ -31,7 +32,12 @@
     <meta name="color-scheme" content="light dark">
     {{-- Csak a Theme osztály által ellenőrzött színkódokból összeállított változók. --}}
     <style>{!! $themeCss !!}</style>
-    @vite('resources/css/app.css')
+    @if ($interactive)
+        {{-- Csak kvíz/űrlap esetén: kis saját modul, nincs külső szkript. --}}
+        @vite(['resources/css/app.css', 'resources/js/landing.js'])
+    @else
+        @vite('resources/css/app.css')
+    @endif
 </head>
 <body class="landing min-h-dvh bg-(--bg) text-(--fg) antialiased flex flex-col">
     <a href="#tartalom" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded focus:bg-(--bg) focus:px-4 focus:py-3 focus:shadow">{{ __('Ugrás a tartalomra') }}</a>

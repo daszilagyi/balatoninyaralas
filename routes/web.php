@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\LandingPreviewController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\SubmissionController;
 use App\Http\Middleware\SetLocale;
 use App\Support\Site;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -32,6 +33,12 @@ Route::withoutMiddleware([
         ->middleware('signed')
         ->whereIn('locale', Site::locales())
         ->name('landing.preview');
+
+    // Lead-beküldés a statikus landingről (CSRF helyett Origin-ellenőrzés + csapda + korlát).
+    Route::post('/kuldes/{landing}', SubmissionController::class)
+        ->middleware('throttle:submissions')
+        ->whereNumber('landing')
+        ->name('landing.submit');
 
     Route::fallback(PageController::class);
 });
