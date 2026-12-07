@@ -46,6 +46,8 @@ class LeadNotification extends Mailable implements ShouldQueue
                 'summary' => array_filter([
                     'Létszám' => $details['party_size'] ?? null,
                     'Tervezett érkezés' => $details['arrival_date'] ?? null,
+                    'Eredmény' => $details['result_summary'] ?? null,
+                    'Pontszám' => $this->submission->score,
                 ]),
                 'answers' => $this->submission->readableAnswers(),
                 'source' => $this->submission->utm['utm_source'] ?? null,

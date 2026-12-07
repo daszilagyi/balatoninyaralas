@@ -3,8 +3,11 @@
 namespace App\Mcp\Servers;
 
 use App\Mcp\Tools\Archivalas;
+use App\Mcp\Tools\FejlesztesiKeres;
+use App\Mcp\Tools\FejlesztesiKeresek;
 use App\Mcp\Tools\ForditasMentes;
 use App\Mcp\Tools\HtmlModositas;
+use App\Mcp\Tools\KampanyOsszesito;
 use App\Mcp\Tools\KatalogusJovahagyas;
 use App\Mcp\Tools\KatalogusLista;
 use App\Mcp\Tools\KatalogusMentes;
@@ -39,7 +42,9 @@ A mybalatonholiday.com kampányoldalainak (landingek) szerkesztője. A felhaszn�
 4. Képek: kepek_listaja (meglévők), kep_feltoltes (webcímről), kep_feltolto_link (a felhasználó gépéről/telefonjáról); a chatbe csatolt kép nem jut el a weboldalra.
 5. Katalógus (szállástípusok, programok): katalogus_lista, katalogus_mentes, katalogus_jovahagyas. Az általad gyűjtött adat jóváhagyásra vár, amíg a felhasználó meg nem erősíti.
 6. Ha a felhasználó egyedi kinézetű, interaktív oldalt kér (pl. tervező, kalkulátor), készíthetsz saját HTML-es landinget (szabalyok → html): lezárt keretben fut, az adatokat a mbh.submit() küldi. Kisebb javításhoz: html_modositas.
-7. Ha a mentés hibát ad, javítsd a megadott mezőket, és mentsd újra; a felhasználót csak akkor kérdezd, ha üzleti döntés kell.
+7. Eredmények: kampany_osszesito (kitöltések, szegmensek, válaszok – személyes adat nélkül).
+8. Amit a rendszer nem tud: a felhasználó jóváhagyásával fejlesztesi_keres; állapot: fejlesztesi_keresek.
+9. Ha a mentés hibát ad, javítsd a megadott mezőket, és mentsd újra; a felhasználót csak akkor kérdezd, ha üzleti döntés kell.
 TEXT)]
 class LandingServer extends Server
 {
@@ -61,5 +66,8 @@ class LandingServer extends Server
         KatalogusLista::class,
         KatalogusMentes::class,
         KatalogusJovahagyas::class,
+        KampanyOsszesito::class,
+        FejlesztesiKeres::class,
+        FejlesztesiKeresek::class,
     ];
 }
