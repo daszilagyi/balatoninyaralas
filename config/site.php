@@ -81,6 +81,16 @@ return [
     ))),
 
     /*
+    | Fejlesztési kérések (fejlesztesi_keres) értesítési címei: DEVELOPER_EMAILS,
+    | vesszővel elválasztva; ha üres, az admin-címek.
+    */
+
+    'developer_emails' => array_values(array_filter(array_map(
+        fn (string $email): string => strtolower(trim($email)),
+        explode(',', (string) env('DEVELOPER_EMAILS', '')),
+    ))),
+
+    /*
     |--------------------------------------------------------------------------
     | Statikus HTML
     |--------------------------------------------------------------------------
