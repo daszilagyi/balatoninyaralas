@@ -70,7 +70,7 @@ it('az üres szerkesztőt hiányzó tartalomnak veszi', function () {
 
 it('foglalt slugot nem enged', function (string $slug) {
     draftPage(['title' => ['hu' => 'Teszt'], 'slug' => ['hu' => $slug]]);
-})->with(['admin', 'en', 'de', 'szallasok', 'accommodation', 'blog', 'mcp', 'static', 'storage', 'ajanlatkeres', 'enquiry'])
+})->with(['admin', 'en', 'de', 'szallasok', 'accommodation', 'ajanlat', 'offer', 'ajanlatod', 'your-offer', 'mcp', 'static', 'storage', 'kuldes', 'elonezet'])
     ->throws(ValidationException::class);
 
 it('foglalt slug hibája a mezőhöz tartozik', function () {

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Landing;
 use App\Models\Page;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -26,6 +27,7 @@ class AppServiceProvider extends ServiceProvider
         // Rövid, stabil típusnevek a polimorf táblákban (url_slugs, revisions).
         Relation::enforceMorphMap([
             'page' => Page::class,
+            'landing' => Landing::class,
             'user' => User::class,
         ]);
 

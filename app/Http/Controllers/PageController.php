@@ -2,22 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Contracts\Publishable;
 use App\Enums\ContentStatus;
 use App\Models\Page;
 use App\Models\UrlSlug;
-use App\Support\PageRenderer;
+use App\Support\ContentRenderer;
 use App\Support\Site;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * Látogatói oldalak dinamikus kiszolgálása – akkor fut, ha nincs statikus fájl
- * (pl. helyi fejlesztés, 301 régi slugról, 404).
+ * Látogatói oldalak (általános oldalak és landingek) dinamikus kiszolgálása – akkor fut,
+ * ha nincs statikus fájl (pl. helyi fejlesztés, 301 régi slugról, 404).
  */
 class PageController extends Controller
 {
-    public function __construct(private PageRenderer $renderer) {}
+    public function __construct(private ContentRenderer $renderer) {}
 
     public function __invoke(Request $request): Response|RedirectResponse
     {
@@ -54,25 +56,25 @@ class PageController extends Controller
             ->where('path', $path)
             ->first();
 
-        $page = $slug?->sluggable;
-        abort_unless($page instanceof Page, 404);
-        $page->load('slugs');
+        $content = $slug?->sluggable;
+        abort_unless($content instanceof Publishable, 404);
+        $content->load('slugs');
 
         // Régi slug, vagy azóta főoldallá vált oldal: 301 az aktuális címre.
-        if (! $slug->is_current || $page->is_home) {
-            $target = $page->liveUrl($locale);
+        if (! $slug->is_current || ($content instanceof Page && $content->is_home)) {
+            $target = $content->liveUrl($locale);
             abort_if($target === null, 404);
 
             return redirect()->to($target, 301);
         }
 
-        abort_unless($page->isLiveIn($locale), 404);
+        abort_unless($content->isLiveIn($locale), 404);
 
-        return $this->respond($page, $locale);
+        return $this->respond($content, $locale);
     }
 
-    private function respond(Page $page, string $locale): Response
+    private function respond(Model&Publishable $content, string $locale): Response
     {
-        return response($this->renderer->render($page, $locale));
+        return response($this->renderer->render($content, $locale));
     }
 }

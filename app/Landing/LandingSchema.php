@@ -1,0 +1,482 @@
+<?php
+
+namespace App\Landing;
+
+use App\Landing\Blocks\Block;
+use App\Support\Site;
+
+/**
+ * A landing szerkezetének (blokkok, arculat, beállítások) tisztítása, ellenőrzése
+ * és nyelvenkénti teljesség-vizsgálata.
+ *
+ * Minden hibaüzenet magyar, üzleti nyelvű és mezőpontos: a kulcs a JSON-beli útvonal
+ * (pl. "blocks.2.text.en.title"), az üzenet megmondja, melyik blokk melyik mezőjéről van szó.
+ */
+final class LandingSchema
+{
+    public const MAX_BLOCKS = 20;
+
+    /** A teljes landing JSON-mérete legfeljebb ennyi bájt. */
+    public const MAX_BYTES = 200_000;
+
+    /** @var array<string, bool> Beállítások és alapértékeik. */
+    public const SETTINGS = [
+        // Kampányoldal alapból nem kerül a keresőkbe.
+        'noindex' => true,
+        'language_switcher' => true,
+    ];
+
+    /** @var list<string> */
+    private const BLOCK_KEYS = ['type', 'data', 'text'];
+
+    /**
+     * Szóközök, sortörések rendbetétele, üres szöveg → null, alapértékek.
+     * Ismeretlen kulcsokhoz nem nyúl (azokat az errors() jelzi).
+     */
+    public static function prepareBlocks(mixed $blocks): mixed
+    {
+        if (! is_array($blocks)) {
+            return $blocks;
+        }
+
+        return array_map(function (mixed $block) {
+            $class = is_array($block) ? BlockRegistry::find($block['type'] ?? null) : null;
+            if ($class === null) {
+                return $block;
+            }
+
+            if (is_array($block['data'] ?? null)) {
+                $block['data'] = self::cleanFields($class::dataFields(), $block['data']);
+            }
+
+            if (is_array($block['text'] ?? null)) {
+                foreach ($block['text'] as $locale => $text) {
+                    if (is_array($text)) {
+                        $block['text'][$locale] = self::cleanFields($class::textFields(), $text);
+                    }
+                }
+            }
+
+            return $block;
+        }, array_values($blocks));
+    }
+
+    /**
+     * Szerkezeti hibák (mentéskor): ismeretlen blokk/kulcs/nyelv, tiltott HTML,
+     * hosszkorlát, rossz linkcél, rossz arculat. A hiányzó szöveg nem hiba – az a teljesség dolga.
+     *
+     * @param  array<string, mixed>  $data  A landing munkapéldánya.
+     * @return array<string, string>
+     */
+    public static function errors(array $data): array
+    {
+        return [
+            ...self::blockErrors($data['blocks'] ?? null),
+            ...self::prefixed('theme', Theme::errors(is_array($data['theme'] ?? null) ? $data['theme'] : [])),
+            ...self::settingsErrors($data['settings'] ?? null),
+            ...self::brandErrors($data['brand'] ?? null),
+        ];
+    }
+
+    /**
+     * Ami hiányzik ahhoz, hogy a landing az adott nyelven teljes legyen (és megjelenhessen).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, string>
+     */
+    public static function missing(array $data, string $locale): array
+    {
+        $blocks = $data['blocks'] ?? null;
+        if (! is_array($blocks) || $blocks === []) {
+            return ['blocks' => 'Az oldalon még nincs egyetlen blokk sem.'];
+        }
+
+        $language = self::languageName($locale);
+        $missing = [];
+
+        foreach (array_values($blocks) as $index => $block) {
+            $class = is_array($block) ? BlockRegistry::find($block['type'] ?? null) : null;
+            if ($class === null) {
+                continue;
+            }
+
+            $where = self::where($index, $class);
+            $blockData = is_array($block['data'] ?? null) ? $block['data'] : [];
+            $text = is_array($block['text'][$locale] ?? null) ? $block['text'][$locale] : [];
+
+            foreach ($class::dataFields() as $name => $field) {
+                if ($field->required && $field->isEmpty($blockData[$name] ?? null)) {
+                    $missing["blocks.{$index}.data.{$name}"] = "{$where}, „{$field->label}”: nincs megadva.";
+                }
+            }
+
+            $prefix = "blocks.{$index}.text.{$locale}";
+            $missing += self::missingFields($class::textFields(), $text, $prefix, "{$where}, {$language} szöveg");
+
+            foreach ($class::missing($blockData, $text) as $name => $message) {
+                $missing["{$prefix}.{$name}"] ??= "{$where}, {$language} szöveg: {$message}";
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function blockErrors(mixed $blocks): array
+    {
+        if ($blocks === null) {
+            return [];
+        }
+
+        if (! is_array($blocks) || ! array_is_list($blocks)) {
+            return ['blocks' => 'A blokkokat listaként kell megadni.'];
+        }
+
+        if (count($blocks) > self::MAX_BLOCKS) {
+            return ['blocks' => 'Egy oldalon legfeljebb '.self::MAX_BLOCKS.' blokk lehet (most '.count($blocks).').'];
+        }
+
+        if (strlen((string) json_encode($blocks)) > self::MAX_BYTES) {
+            return ['blocks' => 'Az oldal tartalma túl nagy (legfeljebb '.(self::MAX_BYTES / 1000).' KB). Rövidíts a szövegeken, vagy bontsd két oldalra.'];
+        }
+
+        $types = array_values(array_filter(array_map(
+            fn (mixed $block) => is_array($block) && BlockRegistry::find($block['type'] ?? null) ? $block['type'] : null,
+            $blocks,
+        )));
+
+        $errors = [];
+        foreach ($blocks as $index => $block) {
+            $number = $index + 1;
+
+            if (! is_array($block)) {
+                $errors["blocks.{$index}"] = "A {$number}. blokk hibás: egy blokk típusból, beállításokból (data) és szövegekből (text) áll.";
+
+                continue;
+            }
+
+            $class = BlockRegistry::find($block['type'] ?? null);
+            if ($class === null) {
+                $type = is_string($block['type'] ?? null) ? $block['type'] : '';
+                $errors["blocks.{$index}.type"] = "A {$number}. blokk típusa ismeretlen („{$type}”). Választható: ".implode(', ', BlockRegistry::types()).'.';
+
+                continue;
+            }
+
+            $where = self::where($index, $class);
+
+            foreach (array_diff(array_keys($block), self::BLOCK_KEYS) as $key) {
+                $errors["blocks.{$index}.{$key}"] = "{$where}: ismeretlen beállítás „{$key}”. Egy blokkban csak type, data és text lehet.";
+            }
+
+            if (array_key_exists('data', $block)) {
+                $errors += self::fieldsErrors($class::dataFields(), $block['data'], "blocks.{$index}.data", $where, $types);
+            }
+
+            if (! array_key_exists('text', $block)) {
+                continue;
+            }
+
+            if (! is_array($block['text'])) {
+                $errors["blocks.{$index}.text"] = "{$where}: a szövegeket nyelvenként kell megadni (pl. text.hu.title).";
+
+                continue;
+            }
+
+            foreach ($block['text'] as $locale => $text) {
+                if (! Site::isLocale((string) $locale)) {
+                    $errors["blocks.{$index}.text.{$locale}"] = "{$where}: ismeretlen nyelv „{$locale}”. Használható: ".implode(', ', Site::locales()).'.';
+
+                    continue;
+                }
+
+                $errors += self::fieldsErrors(
+                    $class::textFields(),
+                    $text,
+                    "blocks.{$index}.text.{$locale}",
+                    $where.', '.self::languageName($locale).' szöveg',
+                    $types,
+                );
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * @param  array<string, Field>  $fields
+     * @param  list<string>  $types  A landingen szereplő blokktípusok (horgonyokhoz).
+     * @return array<string, string>
+     */
+    private static function fieldsErrors(array $fields, mixed $values, string $prefix, string $where, array $types): array
+    {
+        if ($values === null) {
+            return [];
+        }
+
+        if (! is_array($values) || ($values !== [] && array_is_list($values))) {
+            return [$prefix => "{$where}: a mezőket név–érték párokként kell megadni."];
+        }
+
+        $errors = [];
+
+        foreach (array_diff(array_keys($values), array_keys($fields)) as $key) {
+            $known = $fields === [] ? 'itt nincs beállítható mező' : 'lehetséges: '.implode(', ', array_keys($fields));
+            $errors["{$prefix}.{$key}"] = "{$where}: ismeretlen mező „{$key}” ({$known}).";
+        }
+
+        foreach ($fields as $name => $field) {
+            $message = self::valueError($field, $values[$name] ?? null, "{$prefix}.{$name}", "{$where}, „{$field->label}”", $types, $errors);
+            if ($message !== null) {
+                $errors["{$prefix}.{$name}"] = "{$where}, „{$field->label}”: {$message}";
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Egy érték hibája (vagy null). Listáknál az elemek hibái közvetlenül az $errors-ba kerülnek.
+     *
+     * @param  list<string>  $types
+     * @param  array<string, string>  $errors
+     */
+    private static function valueError(Field $field, mixed $value, string $key, string $where, array $types, array &$errors): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        switch ($field->type) {
+            case Field::Text:
+            case Field::Textarea:
+                if (! is_string($value)) {
+                    return 'szöveget kell megadni.';
+                }
+                if (preg_match('~<\s*/?\s*[a-zA-Z!]~', $value)) {
+                    return 'ebben a mezőben nem lehet HTML-jelölés, csak sima szöveg.';
+                }
+
+                return self::lengthError($value, $field->max);
+
+            case Field::Rich:
+                if (! is_string($value)) {
+                    return 'szöveget kell megadni.';
+                }
+                if (($violation = RichText::violation($value)) !== null) {
+                    return $violation;
+                }
+
+                return self::lengthError(html_entity_decode(strip_tags($value)), $field->max);
+
+            case Field::Choice:
+                return in_array($value, $field->options, true)
+                    ? null
+                    : 'választható értékek: '.implode(', ', $field->options).'.';
+
+            case Field::Toggle:
+                return is_bool($value) ? null : 'igen (true) vagy nem (false) lehet.';
+
+            case Field::Link:
+                return self::linkError($value, $types);
+
+            case Field::List:
+                if (! is_array($value) || ! array_is_list($value)) {
+                    return 'elemek listáját kell megadni.';
+                }
+                if (count($value) > $field->maxItems) {
+                    return "legfeljebb {$field->maxItems} elem lehet (most ".count($value).').';
+                }
+                foreach ($value as $position => $item) {
+                    $errors += self::fieldsErrors($field->item, $item ?? [], "{$key}.{$position}", "{$where} ".($position + 1).'. elem', $types);
+                }
+
+                return null;
+        }
+
+        return null;
+    }
+
+    private static function lengthError(string $value, ?int $max): ?string
+    {
+        $length = mb_strlen($value);
+
+        return ($max !== null && $length > $max)
+            ? "legfeljebb {$max} karakter lehet (most {$length})."
+            : null;
+    }
+
+    /**
+     * @param  list<string>  $types
+     */
+    private static function linkError(mixed $value, array $types): ?string
+    {
+        if (! is_string($value)) {
+            return 'egy oldalon belüli horgony (pl. #offer) vagy egy https-cím kell.';
+        }
+
+        if (str_starts_with($value, '#')) {
+            $type = substr($value, 1);
+
+            return in_array($type, $types, true)
+                ? null
+                : "a(z) „{$value}” horgonyhoz nincs ilyen blokk az oldalon. Lehetséges: ".(implode(', ', array_map(fn ($t) => "#{$t}", array_unique($types))) ?: 'nincs').'.';
+        }
+
+        $hosts = config('site.allowed_link_hosts', []);
+        $host = strtolower((string) parse_url($value, PHP_URL_HOST));
+        $allowed = str_starts_with($value, 'https://')
+            && filter_var($value, FILTER_VALIDATE_URL) !== false
+            && collect($hosts)->contains(fn (string $allowedHost) => $host === $allowedHost || str_ends_with($host, '.'.$allowedHost));
+
+        return $allowed
+            ? null
+            : 'csak oldalon belüli horgony (pl. #offer) vagy https-cím lehet ezekre az oldalakra: '.implode(', ', $hosts).'.';
+    }
+
+    /**
+     * @param  array<string, Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, string>
+     */
+    private static function missingFields(array $fields, array $values, string $prefix, string $where): array
+    {
+        $missing = [];
+
+        foreach ($fields as $name => $field) {
+            $value = $values[$name] ?? null;
+
+            if ($field->type === Field::List) {
+                $items = is_array($value) && array_is_list($value) ? $value : [];
+                if (count($items) < $field->minItems) {
+                    $missing["{$prefix}.{$name}"] = "{$where}, „{$field->label}”: legalább {$field->minItems} elem kell (most ".count($items).').';
+                }
+                foreach ($items as $position => $item) {
+                    $missing += self::missingFields($field->item, is_array($item) ? $item : [], "{$prefix}.{$name}.{$position}", "{$where}, „{$field->label}” ".($position + 1).'. elem');
+                }
+
+                continue;
+            }
+
+            if ($field->required && $field->isEmpty($value)) {
+                $missing["{$prefix}.{$name}"] = "{$where}, „{$field->label}”: hiányzik.";
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * @param  array<string, Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private static function cleanFields(array $fields, array $values): array
+    {
+        foreach ($fields as $name => $field) {
+            if (! array_key_exists($name, $values)) {
+                if ($field->default !== null) {
+                    $values[$name] = $field->default;
+                }
+
+                continue;
+            }
+
+            $values[$name] = self::clean($field, $values[$name]);
+        }
+
+        return $values;
+    }
+
+    private static function clean(Field $field, mixed $value): mixed
+    {
+        if ($field->type === Field::List) {
+            if (! is_array($value) || ! array_is_list($value)) {
+                return $value;
+            }
+
+            return array_map(fn (mixed $item) => is_array($item) ? self::cleanFields($field->item, $item) : $item, $value);
+        }
+
+        if (! is_string($value)) {
+            return $value;
+        }
+
+        $value = match ($field->type) {
+            Field::Textarea => trim(preg_replace(["~\r\n?~", '~[ \t]+~u', "~ *\n *~", "~\n{3,}~"], ["\n", ' ', "\n", "\n\n"], $value)),
+            Field::Rich => trim(str_replace(["\r\n", "\r"], "\n", $value)),
+            default => trim(preg_replace('~\s+~u', ' ', $value)),
+        };
+
+        if ($value === '') {
+            return $field->default;
+        }
+
+        return $value;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function settingsErrors(mixed $settings): array
+    {
+        if ($settings === null) {
+            return [];
+        }
+        if (! is_array($settings)) {
+            return ['settings' => 'A beállításokat név–érték párokként kell megadni.'];
+        }
+
+        $errors = [];
+        foreach ($settings as $key => $value) {
+            if (! array_key_exists($key, self::SETTINGS)) {
+                $errors["settings.{$key}"] = "Ismeretlen beállítás: „{$key}”. Lehetséges: ".implode(', ', array_keys(self::SETTINGS)).'.';
+            } elseif (! is_bool($value)) {
+                $errors["settings.{$key}"] = "A(z) „{$key}” beállítás igen (true) vagy nem (false) lehet.";
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function brandErrors(mixed $brand): array
+    {
+        $brands = array_keys(config('site.brands', []));
+
+        return is_string($brand) && in_array($brand, $brands, true)
+            ? []
+            : ['brand' => 'Ismeretlen márka. Választható: '.implode(', ', $brands).'.'];
+    }
+
+    /**
+     * @param  array<string, string>  $errors
+     * @return array<string, string>
+     */
+    private static function prefixed(string $prefix, array $errors): array
+    {
+        $result = [];
+        foreach ($errors as $key => $message) {
+            $result["{$prefix}.{$key}"] = $message;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  class-string<Block>  $class
+     */
+    private static function where(int $index, string $class): string
+    {
+        return ($index + 1).'. blokk ('.$class::label().')';
+    }
+
+    private static function languageName(string $locale): string
+    {
+        return (string) config("site.locales.{$locale}.hu_name", $locale);
+    }
+}

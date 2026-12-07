@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use App\Contracts\Publishable;
 use App\Models\Page;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\App;
 
 /**
@@ -38,14 +40,14 @@ class PageRenderer
      *
      * @return array<string, string> hreflang => URL
      */
-    public function alternates(Page $page): array
+    public function alternates(Model&Publishable $content): array
     {
         $alternates = [];
-        foreach ($page->liveLocales() as $locale) {
-            $alternates[Site::hreflang($locale)] = $page->liveUrl($locale);
+        foreach ($content->liveLocales() as $locale) {
+            $alternates[Site::hreflang($locale)] = $content->liveUrl($locale);
         }
 
-        $default = $page->liveUrl(Site::defaultLocale());
+        $default = $content->liveUrl(Site::defaultLocale());
         if ($default !== null) {
             $alternates['x-default'] = $default;
         }
@@ -59,10 +61,10 @@ class PageRenderer
      *
      * @return list<array{locale: string, name: string, url: string, current: bool, translated: bool}>
      */
-    public function switcher(?Page $page, string $currentLocale): array
+    public function switcher((Model&Publishable)|null $content, string $currentLocale): array
     {
-        return array_map(function (string $locale) use ($page, $currentLocale) {
-            $url = $page?->liveUrl($locale);
+        return array_map(function (string $locale) use ($content, $currentLocale) {
+            $url = $content?->liveUrl($locale);
 
             return [
                 'locale' => $locale,

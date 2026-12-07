@@ -56,6 +56,18 @@ trait HasWorkingCopy
             && static::isComplete($this->liveData(), $locale);
     }
 
+    /** Élő tartalom abszolút URL-je adott nyelven, ha ott látható. */
+    public function liveUrl(string $locale): ?string
+    {
+        if (! $this->isLiveIn($locale)) {
+            return null;
+        }
+
+        $path = $this->currentPath($locale);
+
+        return $path === null ? null : Site::url($locale, $path);
+    }
+
     /** @return list<string> */
     public function liveLocales(): array
     {

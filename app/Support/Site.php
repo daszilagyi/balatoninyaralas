@@ -63,6 +63,15 @@ class Site
     }
 
     /**
+     * Egy szekció URL-előtagja adott nyelven (config/site.php → sections), pl. 'ajanlat' / 'offer'.
+     */
+    public static function section(string $section, string $locale): string
+    {
+        return config("site.sections.{$section}.{$locale}")
+            ?? config("site.sections.{$section}.".self::defaultLocale());
+    }
+
+    /**
      * Foglalt slugok: nyelvkódok + szekció-előtagok + a config listája.
      *
      * @return list<string>

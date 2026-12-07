@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Support;
+
+use App\Landing\BlockRegistry;
+use App\Landing\Theme;
+use App\Models\Landing;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Str;
+
+/**
+ * Egy landing HTML-je adott nyelven, az élő változatból. Ugyanezt használja a dinamikus
+ * válasz és a statikus generálás. Csak a platform saját Blade-blokkjai renderelnek;
+ * a landing JSON-ja adat, sosem kerül szűretlenül a kimenetbe.
+ */
+class LandingRenderer
+{
+    public function __construct(private PageRenderer $pages) {}
+
+    public function render(Landing $landing, string $locale): string
+    {
+        $previous = App::getLocale();
+        App::setLocale($locale);
+
+        try {
+            $blocks = $this->blocks($landing->blocks ?? [], $locale);
+
+            return view('landing.show', [
+                'landing' => $landing,
+                'locale' => $locale,
+                'title' => (string) $landing->title[$locale],
+                'metaDescription' => $this->metaDescription($landing, $blocks, $locale),
+                'canonical' => $landing->liveUrl($locale),
+                'alternates' => $this->pages->alternates($landing),
+                'switcher' => $landing->setting('language_switcher') ? $this->pages->switcher($landing, $locale) : [],
+                'noindex' => ! Site::indexable() || $landing->setting('noindex'),
+                'themeCss' => Theme::css($landing->theme ?? []),
+                'brand' => config('site.brands.'.$landing->brand, []),
+                'blocks' => $blocks,
+            ])->render();
+        } finally {
+            App::setLocale($previous);
+        }
+    }
+
+    /**
+     * A megjelenítendő blokkok: nézet, horgony, az adott nyelv szövegei és a beállítások.
+     * Az adott blokktípus első előfordulása kapja a típusnevet horgonyként (#offer, #faq…).
+     *
+     * @param  list<array<string, mixed>>  $blocks
+     * @return list<array{type: string, view: string, anchor: string, text: array<string, mixed>, data: array<string, mixed>}>
+     */
+    private function blocks(array $blocks, string $locale): array
+    {
+        $seen = [];
+        $result = [];
+
+        foreach ($blocks as $block) {
+            $class = BlockRegistry::find($block['type'] ?? null);
+            if ($class === null) {
+                continue;
+            }
+
+            $type = $class::type();
+            $seen[$type] = ($seen[$type] ?? 0) + 1;
+
+            $result[] = [
+                'type' => $type,
+                'view' => $class::view(),
+                'anchor' => $seen[$type] === 1 ? $type : "{$type}-{$seen[$type]}",
+                'text' => $block['text'][$locale] ?? [],
+                'data' => $block['data'] ?? [],
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Meta leírás; ha üres, a nyitókép alcíméből.
+     *
+     * @param  list<array<string, mixed>>  $blocks
+     */
+    private function metaDescription(Landing $landing, array $blocks, string $locale): ?string
+    {
+        $meta = trim((string) ($landing->meta_description[$locale] ?? ''));
+        if ($meta !== '') {
+            return $meta;
+        }
+
+        $hero = collect($blocks)->firstWhere('type', 'hero');
+        $subtitle = trim(preg_replace('/\s+/u', ' ', (string) ($hero['text']['subtitle'] ?? '')));
+
+        return $subtitle === '' ? null : Str::limit($subtitle, 155);
+    }
+}
