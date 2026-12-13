@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\NewsletterStatus;
+use App\Models\Landing;
 use App\Models\LandingSubmission;
 use App\Support\MailerLite;
 use Illuminate\Http\Client\ConnectionException;
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\Log;
  *   pillanatában ellenőrzi (közben leiratkozhatott).
  * - Csak a név, az e-mail-cím, a nyelv, a landing neve és a hozzájárulás időpontja megy
  *   át; telefonszám, üzenet, kvízválasz nem.
+ * - A cím a közös csoport mellett a landing saját csoportjába is bekerül, így a
+ *   MailerLite-ban kampányonként lehet levelet küldeni.
  * - Aki a MailerLite-ban leiratkozott, csak akkor kerül vissza, ha **utána** adott új
  *   hozzájárulást; különben a leiratkozást itt is átvezetjük.
  * - Hibánál nem dob kivételt: az állapot a leadre kerül, az ütemező újrapróbálja.
@@ -62,7 +65,8 @@ class SyncNewsletterSubscriber
         // is a leiratkozás javára téved. Hiányzó időpontnál szintén a leiratkozás az erősebb.
         $unsubscribedAt = filled($existing['unsubscribed_at'] ?? null) ? Carbon::parse($existing['unsubscribed_at'], 'UTC') : null;
         if ($status === 'unsubscribed' && ($unsubscribedAt === null || $unsubscribedAt->greaterThanOrEqualTo($consentAt))) {
-            $submission->withdrawMarketing();
+            // Csak ezt a leadet: a címnek lehet egy másik, a leiratkozás utáni hozzájárulása.
+            $submission->forceFill(['marketing_withdrawn_at' => now()])->save();
 
             return;
         }
@@ -74,11 +78,33 @@ class SyncNewsletterSubscriber
                 'nyelv' => $submission->locale,
                 'landing' => $submission->landing->adminTitle(),
             ], fn (?string $value) => filled($value)),
+            $this->campaignGroup($client, $submission->landing),
             $consentAt->format('Y-m-d H:i:s'),
             resubscribe: $status === 'unsubscribed',
         );
 
         $this->mark($submission, NewsletterStatus::Synced);
+    }
+
+    /** A landing csoportja; a számot a landing megjegyzi, így átnevezés után is ugyanaz marad. */
+    private function campaignGroup(MailerLite $client, Landing $landing): string
+    {
+        if (blank($landing->newsletter_group_id)) {
+            $name = 'Kampány: '.mb_substr($landing->adminTitle(), 0, 200)." (#{$landing->getKey()})";
+            $group = $client->findGroup($name) ?? $client->createGroup($name);
+
+            $this->rememberGroup($landing, (string) $group['id']);
+        }
+
+        return $landing->newsletter_group_id;
+    }
+
+    /** A landing „módosítva” ideje nem változik: ez nem tartalmi módosítás. */
+    private function rememberGroup(Landing $landing, ?string $groupId): void
+    {
+        Landing::query()->whereKey($landing->getKey())->toBase()->update(['newsletter_group_id' => $groupId]);
+        $landing->newsletter_group_id = $groupId;
+        $landing->syncOriginalAttribute('newsletter_group_id');
     }
 
     private function failed(LandingSubmission $submission, Response $response): void
@@ -90,6 +116,11 @@ class SyncNewsletterSubscriber
             $this->mark($submission, NewsletterStatus::Rejected, 'A MailerLite nem fogadta el a címet.');
 
             return;
+        }
+
+        // A csoportot törölhették a MailerLite-ban: a következő próbálkozás újra megkeresi vagy létrehozza.
+        if ($httpStatus === 422) {
+            $this->rememberGroup($submission->landing, null);
         }
 
         Log::warning('MailerLite: a feliratkozó átadása nem sikerült.', ['submission_id' => $submission->getKey(), 'status' => $httpStatus]);

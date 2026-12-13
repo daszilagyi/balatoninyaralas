@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\URL;
  * @property ?string $email_hash
  * @property ?string $phone
  * @property array<string, mixed>|null $details
- * @property array{privacy: array{at: string, version: string}, marketing: array{at: string, version: string}|null} $consents
+ * @property array{privacy: array{at: string, version: string}, marketing: array{at: string, version: string, channel?: string, note?: ?string, recorded_at?: string, recorded_by?: int, recorded_by_name?: string}|null, previous_marketing?: list<array<string, mixed>>} $consents
  * @property ?Carbon $marketing_withdrawn_at
  * @property ?NewsletterStatus $newsletter_status
  * @property ?Carbon $newsletter_status_at
@@ -126,6 +126,12 @@ class LandingSubmission extends Model
             ->whereNotNull('consents->marketing->at')
             ->whereNull('marketing_withdrawn_at')
             ->exists();
+    }
+
+    /** Élő hozzájárulással át van adva a hírlevélküldőnek. */
+    public function isOnNewsletter(): bool
+    {
+        return $this->newsletter_status === NewsletterStatus::Synced && $this->hasMarketingConsent();
     }
 
     /**

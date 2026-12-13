@@ -1,7 +1,11 @@
 <?php
 
+use App\Actions\RecordVerbalMarketingConsent;
 use App\Enums\NewsletterStatus;
+use App\Enums\VerbalConsentChannel;
 use App\Filament\Resources\Leads\LeadResource;
+use App\Filament\Resources\Leads\Pages\ListLeads;
+use App\Filament\Resources\Leads\Pages\ViewLead;
 use App\Jobs\SubscribeToNewsletter;
 use App\Jobs\UnsubscribeFromNewsletter;
 use App\Mcp\Servers\LandingServer;
@@ -11,12 +15,15 @@ use App\Models\LandingSubmission;
 use App\Models\User;
 use App\Support\MailerLite;
 use App\Support\Site;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
 
 const ML = 'https://connect.mailerlite.com/api';
 
@@ -45,7 +52,17 @@ function fakeMailerLite(?array $existing = null): void
             ? Http::response(['message' => 'Resource not found.'], 404)
             : Http::response(['data' => $existing]),
         ML.'/subscribers' => Http::response(['data' => ['id' => '1']], 201),
+        ...fakeCampaignGroup(),
     ]);
+}
+
+/** A landing csoportja még nincs meg a MailerLite-ban, létrejön 500-as számmal. */
+function fakeCampaignGroup(): array
+{
+    return [
+        ML.'/groups?*' => Http::response(['data' => []]),
+        ML.'/groups' => Http::response(['data' => ['id' => '500']], 201),
+    ];
 }
 
 /** @param  array<string, mixed>  $payload */
@@ -73,7 +90,7 @@ describe('átadás a MailerLite-nak', function () {
             && $request->data() === [
                 'email' => 'anna@example.com',
                 'fields' => ['name' => 'Anna', 'nyelv' => 'hu', 'landing' => 'Nyaralástervező'],
-                'groups' => ['42'],
+                'groups' => ['42', '500'],
                 'opted_in_at' => now()->parse($lead->consents['marketing']['at'])->utc()->format('Y-m-d H:i:s'),
             ]);
     });
@@ -95,6 +112,8 @@ describe('átadás a MailerLite-nak', function () {
         Http::fake([ML.'/*' => Http::sequence()
             ->push(['message' => 'Server Error'], 500)
             ->push(['message' => 'Resource not found.'], 404)
+            ->push(['data' => []])
+            ->push(['data' => ['id' => '500']], 201)
             ->push(['data' => ['id' => '1']], 201)]);
 
         submitLead(publishedLanding(quizLanding()), validSubmission(['consent_marketing' => '1']))->assertOk();
@@ -118,6 +137,7 @@ describe('átadás a MailerLite-nak', function () {
         Http::fake([
             ML.'/subscribers/*' => Http::response([], 404),
             ML.'/subscribers' => Http::response(['message' => 'The given data was invalid.', 'errors' => [$field => ['invalid']]], 422),
+            ...fakeCampaignGroup(),
         ]);
         $lead = newsletterLead();
         SubscribeToNewsletter::dispatch($lead);
@@ -162,7 +182,7 @@ describe('korábban leiratkozott feliratkozó', function () {
 
         SubscribeToNewsletter::dispatch($lead);
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'POST' && $request['resubscribe'] === true);
+        Http::assertSent(fn (Request $request) => $request->url() === ML.'/subscribers' && $request['resubscribe'] === true);
         expect($lead->fresh()->newsletter_status)->toBe(NewsletterStatus::Synced);
     });
 
@@ -236,6 +256,136 @@ describe('leiratkozás mindkét irányban', function () {
         config(['site.brands.pelso.mailerlite.webhook_secret' => null]);
         mailerLiteWebhook($payload, '')->assertNotFound();
         expect(Site::isReservedSlug('mailerlite'))->toBeTrue();
+    });
+});
+
+describe('szóban kért megkeresés az adminból', function () {
+    beforeEach(function () {
+        $this->owner = User::factory()->create(['email' => 'admin@example.com', 'name' => 'Kata']);
+        $this->actingAs($this->owner);
+    });
+
+    /** @param  array<string, mixed>  $data */
+    function sendToNewsletter(array $leads, array $data = []): Testable
+    {
+        return Livewire::test(ListLeads::class)
+            ->selectTableRecords(array_map(fn (LandingSubmission $lead) => $lead->getKey(), $leads))
+            ->callAction(TestAction::make('newsletter')->table()->bulk(), [
+                'channel' => VerbalConsentChannel::Phone->value,
+                'consent_at' => now()->format('Y-m-d H:i'),
+                'note' => 'Visszahíváskor kérte',
+                'confirmed' => true,
+                ...$data,
+            ]);
+    }
+
+    it('a kijelölt leadek hozzájárulása rögzül, és a landing csoportjába kerülnek', function () {
+        fakeMailerLite();
+        $lead = newsletterLead(attributes: ['consents' => ['privacy' => ['at' => now()->toIso8601String(), 'version' => 'x'], 'marketing' => null]]);
+        $notSelected = LandingSubmission::factory()->create(['landing_id' => $lead->landing_id]);
+
+        sendToNewsletter([$lead])->assertHasNoFormErrors();
+
+        $lead->refresh();
+        expect($lead->isOnNewsletter())->toBeTrue()
+            ->and($lead->consents['marketing'])->toMatchArray(['channel' => 'phone', 'note' => 'Visszahíváskor kérte', 'recorded_by' => $this->owner->id, 'recorded_by_name' => 'Kata'])
+            ->and($lead->landing->newsletter_group_id)->toBe('500')
+            ->and($notSelected->fresh()->hasMarketingConsent())->toBeFalse();
+
+        Http::assertSent(fn (Request $request) => $request->url() === ML.'/groups' && $request['name'] === "Kampány: Nyaralástervező (#{$lead->landing_id})");
+        Http::assertSent(fn (Request $request) => $request->url() === ML.'/subscribers' && $request['groups'] === ['42', '500']);
+
+        $this->get(LeadResource::getUrl('view', ['record' => $lead], panel: 'admin'))
+            ->assertOk()
+            ->assertSee('szóban, telefonon; rögzítette: Kata; Visszahíváskor kérte');
+    });
+
+    it('megerősítés nélkül vagy jövőbeli időponttal nem megy át semmi', function () {
+        Http::fake();
+        $lead = LandingSubmission::factory()->create(['landing_id' => newsletterLead()->landing_id]);
+
+        sendToNewsletter([$lead], ['confirmed' => false])->assertHasFormErrors(['confirmed']);
+        sendToNewsletter([$lead], ['consent_at' => now()->addDay()->format('Y-m-d H:i')])->assertHasFormErrors(['consent_at']);
+
+        expect($lead->fresh()->hasMarketingConsent())->toBeFalse();
+        Http::assertNothingSent();
+    });
+
+    it('a leiratkozott csak a leiratkozás utáni kéréssel kerül vissza, a régi hozzájárulás megmarad', function () {
+        fakeMailerLite();
+        $lead = newsletterLead(attributes: ['marketing_withdrawn_at' => now()->subDay(), 'newsletter_status' => NewsletterStatus::Synced]);
+
+        sendToNewsletter([$lead], ['consent_at' => now()->subDays(2)->format('Y-m-d H:i')]);
+        expect($lead->fresh()->hasMarketingConsent())->toBeFalse();
+
+        sendToNewsletter([$lead]);
+        expect($lead->fresh()->isOnNewsletter())->toBeTrue()
+            ->and($lead->fresh()->consents['previous_marketing'])->toHaveCount(1)
+            ->and($lead->fresh()->consents['previous_marketing'][0]['withdrawn_at'])->not->toBeNull();
+    });
+
+    it('a tesztet és a már átadottat kihagyja, az űrlapon adott hozzájárulást nem írja felül', function () {
+        Queue::fake();
+        $test = newsletterLead('t@example.com', ['is_test' => true]);
+        $synced = newsletterLead('s@example.com', ['newsletter_status' => NewsletterStatus::Synced]);
+        $form = newsletterLead('f@example.com');
+
+        $result = app(RecordVerbalMarketingConsent::class)->handle([$test, $synced, $form], now(), VerbalConsentChannel::Phone, null, $this->owner);
+
+        expect($result)->toBe(['queued' => 1, 'already' => 1, 'unsubscribed' => 0, 'skipped' => 1])
+            ->and($form->fresh()->consents['marketing'])->not->toHaveKey('channel');
+        Queue::assertPushed(SubscribeToNewsletter::class, 1);
+    });
+
+    it('a lista kampányra és hírlevél-állapotra szűrhető', function () {
+        $waiting = newsletterLead();
+        $synced = newsletterLead('s@example.com', ['newsletter_status' => NewsletterStatus::Synced]);
+        $none = LandingSubmission::factory()->create(['landing_id' => $waiting->landing_id]);
+        $other = LandingSubmission::factory()->create();
+
+        Livewire::test(ListLeads::class)
+            ->filterTable('landing_id', $waiting->landing_id)
+            ->assertCanSeeTableRecords([$waiting, $synced, $none])
+            ->assertCanNotSeeTableRecords([$other])
+            ->filterTable('newsletter', 'none')
+            ->assertCanSeeTableRecords([$none])
+            ->assertCanNotSeeTableRecords([$waiting, $synced])
+            ->filterTable('newsletter', 'waiting')
+            ->assertCanSeeTableRecords([$waiting])
+            ->assertCanNotSeeTableRecords([$none, $synced])
+            ->filterTable('newsletter', 'synced')
+            ->assertCanSeeTableRecords([$synced])
+            ->assertCanNotSeeTableRecords([$none, $waiting]);
+    });
+
+    it('egy lead az adatlapjáról is átküldhető', function () {
+        fakeMailerLite();
+        $lead = LandingSubmission::factory()->create(['landing_id' => newsletterLead()->landing_id]);
+
+        Livewire::test(ViewLead::class, ['record' => $lead->getKey()])
+            ->callAction('newsletter', ['channel' => 'in_person', 'consent_at' => now()->format('Y-m-d H:i'), 'confirmed' => true])
+            ->assertHasNoFormErrors();
+
+        expect($lead->fresh()->isOnNewsletter())->toBeTrue();
+    });
+
+    it('törölt MailerLite-csoport után a következő próbálkozás újat keres', function () {
+        Http::fake([
+            ML.'/subscribers/*' => Http::response([], 404),
+            ML.'/subscribers' => Http::sequence()
+                ->push(['errors' => ['groups.1' => ['invalid']]], 422)
+                ->push(['data' => ['id' => '1']], 201),
+            ...fakeCampaignGroup(),
+        ]);
+        $lead = newsletterLead();
+        Landing::query()->whereKey($lead->landing_id)->update(['newsletter_group_id' => 'torolt']);
+
+        SubscribeToNewsletter::dispatch($lead->fresh());
+        expect($lead->fresh()->newsletter_status)->toBe(NewsletterStatus::Failed);
+
+        $this->artisan('newsletter:sync')->assertSuccessful();
+        expect($lead->fresh()->isOnNewsletter())->toBeTrue()
+            ->and($lead->fresh()->landing->newsletter_group_id)->toBe('500');
     });
 });
 

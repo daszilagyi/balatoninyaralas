@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Leads\Schemas;
 
 use App\Actions\StoreSubmission;
+use App\Enums\VerbalConsentChannel;
 use App\Models\LandingSubmission;
 use Filament\Infolists\Components\KeyValueEntry;
 use Filament\Infolists\Components\TextEntry;
@@ -88,7 +89,7 @@ class LeadInfolist
     }
 
     /**
-     * @param  array{at: string, version: string}|null  $consent
+     * @param  array<string, mixed>|null  $consent
      */
     private static function consent(?array $consent): string
     {
@@ -96,6 +97,14 @@ class LeadInfolist
             return 'Nincs';
         }
 
-        return 'Igen – '.Carbon::parse($consent['at'])->timezone(config('app.timezone'))->format('Y. m. d. H:i')." (szövegváltozat: {$consent['version']})";
+        $given = 'Igen – '.Carbon::parse($consent['at'])->timezone(config('app.timezone'))->format('Y. m. d. H:i');
+        $channel = VerbalConsentChannel::tryFrom($consent['channel'] ?? '');
+
+        if ($channel !== null) {
+            return $given.' (szóban, '.mb_strtolower($channel->getLabel()).'; rögzítette: '.($consent['recorded_by_name'] ?? '–')
+                .(filled($consent['note'] ?? null) ? '; '.$consent['note'] : '').')';
+        }
+
+        return $given." (szövegváltozat: {$consent['version']})";
     }
 }

@@ -68,13 +68,14 @@ class MailerLite
      * aktív lesz, vagy megerősítő levelet kap (double opt-in).
      *
      * @param  array<string, string>  $fields
+     * @param  string  $campaignGroupId  a landing saját csoportja (a közös csoport mellé)
      */
-    public function subscribe(string $email, array $fields, string $optedInAt, bool $resubscribe = false): void
+    public function subscribe(string $email, array $fields, string $campaignGroupId, string $optedInAt, bool $resubscribe = false): void
     {
         $this->http()->post('/subscribers', array_filter([
             'email' => $email,
             'fields' => $fields,
-            'groups' => [$this->groupId],
+            'groups' => [$this->groupId, $campaignGroupId],
             'opted_in_at' => $optedInAt,
             'resubscribe' => $resubscribe ?: null,
         ], fn (mixed $value) => $value !== null))->throw();

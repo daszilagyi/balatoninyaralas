@@ -227,6 +227,8 @@ Aki a landingen bejelöli a marketing-hozzájárulást, annak a címe átkerül 
 
 Mi megy át: e-mail-cím, név, nyelv, a landing neve és a hozzájárulás időpontja. Telefonszám, üzenet és kvízválasz nem.
 
+- **Kampányonként**: minden landing saját csoportot kap a MailerLite-ban (`Kampány: <cím> (#szám)`), az első átadáskor jön létre. A közös csoportba is mindenki bekerül.
+- **Szóban kért megkeresés**: admin → *Leadek* → szűrés landingre → kijelölés → *Hírlevéllistára (MailerLite)*. A hozzájárulás útja, ideje és rögzítője a lead mellett megmarad.
 - Hiba esetén a lead adatlapján látszik az ok, és a rendszer 15 percenként újrapróbálja.
 - A leiratkozás mindkét irányban átmegy. Aki leiratkozott, csak új hozzájárulással kerül vissza.
 - **Törlési kérésnél** (GDPR) a MailerLite-ban is törölni kell a címet (*Forget*); a lead törlése azt nem végzi el. A 12 hónapos lead-törlés a hírlevéllistát nem érinti.
