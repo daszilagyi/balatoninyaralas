@@ -21,6 +21,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
@@ -92,6 +93,29 @@ class LandingForm
                         Toggle::make('settings.language_switcher')
                             ->label('Nyelvváltó megjelenítése')
                             ->default(LandingSchema::SETTINGS['language_switcher']),
+                        Toggle::make('settings.plan_pdf')
+                            ->label('Programterv küldése PDF-ben')
+                            ->helperText('Csak olyan oldalnál működik, amely tervet állít össze (pl. nyaralástervező).')
+                            ->default(LandingSchema::SETTINGS['plan_pdf'])
+                            ->live()
+                            ->columnSpanFull(),
+                        Select::make('settings.plan_pdf_delay')
+                            ->label('Mennyi idővel a kitöltés után?')
+                            ->options(fn (?int $state) => self::delays($state))
+                            ->placeholder('Azonnal')
+                            ->visible(fn (Get $get) => (bool) $get('settings.plan_pdf')),
+                        TimePicker::make('settings.plan_pdf_time')
+                            ->label('Napszak (nem kötelező)')
+                            ->seconds(false)
+                            ->format('H:i')
+                            ->helperText('Ha megadod, a várakozás utáni első ilyen időpontban megy ki, pl. 09:00.')
+                            ->visible(fn (Get $get) => (bool) $get('settings.plan_pdf')),
+                        Toggle::make('settings.plan_newsletter')
+                            ->label('A terv levelét a MailerLite küldi')
+                            ->helperText('Csak akkor kapcsold be, ha a MailerLite-ban él az automatizmus. Aki nem járult hozzá a marketinghez, annak továbbra is a weboldal küldi, csatolt PDF-fel.')
+                            ->default(LandingSchema::SETTINGS['plan_newsletter'])
+                            ->visible(fn (Get $get) => (bool) $get('settings.plan_pdf'))
+                            ->columnSpanFull(),
                         TagsInput::make('settings.lead_recipients')
                             ->label('Lead-értesítés címzettjei')
                             ->placeholder('nev@pelda.hu')
@@ -101,6 +125,18 @@ class LandingForm
                             ->columnSpanFull(),
                     ]),
             ]);
+    }
+
+    /**
+     * A választható késleltetések percben; a promptból beállított egyedi érték is látszik.
+     *
+     * @return array<int, string>
+     */
+    private static function delays(?int $current): array
+    {
+        $delays = [30 => '30 perc', 60 => '1 óra', 180 => '3 óra', 1440 => '1 nap', 2880 => '2 nap', 4320 => '3 nap', 10080 => '1 hét'];
+
+        return $current === null || $current === 0 ? $delays : $delays + [$current => "{$current} perc"];
     }
 
     private static function localeTab(string $locale): Tab

@@ -25,6 +25,14 @@ final class HtmlLanding
 
     public const MAX_EMAIL_BODY = 2000;
 
+    /** A köszönőlevél (subject, body) és a programterv levelének (plan_…) mezői a hosszkorláttal. */
+    private const EMAIL_FIELDS = [
+        'subject' => self::MAX_SUBJECT,
+        'body' => self::MAX_EMAIL_BODY,
+        'plan_subject' => self::MAX_SUBJECT,
+        'plan_body' => self::MAX_EMAIL_BODY,
+    ];
+
     /** A keret iframe-jének engedélyei (allow-same-origin szándékosan nincs benne). */
     public const SANDBOX = 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation';
 
@@ -319,12 +327,12 @@ final class HtmlLanding
             if ($texts === null) {
                 continue;
             }
-            if (! is_array($texts) || array_diff(array_keys($texts), ['subject', 'body']) !== []) {
-                $errors["email.{$locale}"] = 'A levélnek csak tárgya (subject) és szövege (body) lehet.';
+            if (! is_array($texts) || array_diff(array_keys($texts), array_keys(self::EMAIL_FIELDS)) !== []) {
+                $errors["email.{$locale}"] = 'A levél mezői: tárgy (subject), szöveg (body), és a programterv levelének tárgya (plan_subject) és szövege (plan_body).';
 
                 continue;
             }
-            foreach (['subject' => self::MAX_SUBJECT, 'body' => self::MAX_EMAIL_BODY] as $field => $max) {
+            foreach (self::EMAIL_FIELDS as $field => $max) {
                 $value = $texts[$field] ?? null;
                 if ($value !== null && (! is_string($value) || mb_strlen($value) > $max)) {
                     $errors["email.{$locale}.{$field}"] = "Legfeljebb {$max} karakteres szöveg lehet.";

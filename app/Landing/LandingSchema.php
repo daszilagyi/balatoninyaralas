@@ -25,7 +25,17 @@ final class LandingSchema
         // Kampányoldal alapból nem kerül a keresőkbe.
         'noindex' => true,
         'language_switcher' => true,
+        // A vendég terve PDF-mellékletben, időzítve (csak ahol az oldal tervet küld: saját HTML).
+        'plan_pdf' => false,
+        // A hozzájárulást adóknak a terv levelét a MailerLite automatizmusa küldi.
+        'plan_newsletter' => false,
     ];
+
+    /** A programterv késleltetése (settings.plan_pdf_delay) percben: legfeljebb 30 nap. */
+    public const MAX_PLAN_DELAY = 43_200;
+
+    /** @var list<string> A nem igen/nem beállítások. */
+    private const OTHER_SETTINGS = ['lead_recipients', 'plan_pdf_delay', 'plan_pdf_time'];
 
     /** Lead-értesítés címzettjei (settings.lead_recipients) legfeljebb ennyien. */
     public const MAX_LEAD_RECIPIENTS = 5;
@@ -39,7 +49,23 @@ final class LandingSchema
      */
     public static function prepareSettings(mixed $settings): mixed
     {
-        if (! is_array($settings) || ! array_key_exists('lead_recipients', $settings)) {
+        if (! is_array($settings)) {
+            return $settings;
+        }
+
+        foreach (['plan_pdf_delay', 'plan_pdf_time'] as $key) {
+            if (in_array($settings[$key] ?? null, [null, ''], true)) {
+                unset($settings[$key]);
+            }
+        }
+        if (is_string($settings['plan_pdf_delay'] ?? null) && ctype_digit($settings['plan_pdf_delay'])) {
+            $settings['plan_pdf_delay'] = (int) $settings['plan_pdf_delay'];
+        }
+        if (is_string($settings['plan_pdf_time'] ?? null)) {
+            $settings['plan_pdf_time'] = preg_replace('/^(\d{2}:\d{2}):\d{2}$/', '$1', trim($settings['plan_pdf_time']));
+        }
+
+        if (! array_key_exists('lead_recipients', $settings)) {
             return $settings;
         }
 
@@ -672,8 +698,16 @@ final class LandingSchema
         foreach ($settings as $key => $value) {
             if ($key === 'lead_recipients') {
                 $errors += self::recipientErrors($value);
+            } elseif ($key === 'plan_pdf_delay') {
+                if (! is_int($value) || $value < 0 || $value > self::MAX_PLAN_DELAY) {
+                    $errors["settings.{$key}"] = 'A programterv késleltetése percben megadott egész szám, legfeljebb '.self::MAX_PLAN_DELAY.' (30 nap).';
+                }
+            } elseif ($key === 'plan_pdf_time') {
+                if (! is_string($value) || preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $value) !== 1) {
+                    $errors["settings.{$key}"] = 'A programterv küldési időpontja ÓÓ:PP alakú legyen (pl. 09:00).';
+                }
             } elseif (! array_key_exists($key, self::SETTINGS)) {
-                $errors["settings.{$key}"] = "Ismeretlen beállítás: „{$key}”. Lehetséges: ".implode(', ', [...array_keys(self::SETTINGS), 'lead_recipients']).'.';
+                $errors["settings.{$key}"] = "Ismeretlen beállítás: „{$key}”. Lehetséges: ".implode(', ', [...array_keys(self::SETTINGS), ...self::OTHER_SETTINGS]).'.';
             } elseif (! is_bool($value)) {
                 $errors["settings.{$key}"] = "A(z) „{$key}” beállítás igen (true) vagy nem (false) lehet.";
             }

@@ -82,7 +82,7 @@ class SummarizeCampaign
     private function query(?Landing $landing, Carbon $from, Carbon $until, bool $includeTests): Builder
     {
         return LandingSubmission::query()
-            ->select(['id', 'landing_id', 'locale', 'answers', 'segment', 'score', 'result_key', 'status', 'callback_requested', 'consents', 'marketing_withdrawn_at', 'newsletter_status', 'utm', 'is_test', 'created_at'])
+            ->select(['id', 'landing_id', 'locale', 'answers', 'segment', 'score', 'result_key', 'status', 'callback_requested', 'consents', 'marketing_withdrawn_at', 'newsletter_status', 'plan_send_at', 'plan_sent_at', 'utm', 'is_test', 'created_at'])
             ->where('created_at', '>=', $from)
             ->where('created_at', '<', $until)
             ->when(! $includeTests, fn ($query) => $query->where('is_test', false))
@@ -112,6 +112,7 @@ class SummarizeCampaign
             'visszahivast_ker' => ['db' => $callbacks, 'arany_szazalek' => $percent($callbacks)],
             'marketing_hozzajarulas' => ['db' => $marketing, 'arany_szazalek' => $percent($marketing)],
             'hirlevel_lista' => MailerLite::forBrand($landing->brand) === null ? null : $this->newsletter($rows),
+            'programterv_pdf' => $landing->setting('plan_pdf') ? ['elkuldve' => $rows->whereNotNull('plan_sent_at')->count(), 'idozitve' => $rows->whereNotNull('plan_send_at')->count()] : null,
             'allapotok' => $this->counts($rows->map(fn (LandingSubmission $row) => $row->status->getLabel())),
             'szegmensek' => $this->counts($rows->pluck('segment')),
             'eredmenyek' => $this->counts($rows->pluck('result_key')),

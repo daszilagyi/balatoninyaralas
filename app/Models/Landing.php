@@ -249,4 +249,26 @@ class Landing extends Model implements HasStructuredContent, Publishable
     {
         return (bool) (($this->settings ?? []) + LandingSchema::SETTINGS)[$key];
     }
+
+    /**
+     * Mikor menjen ki a most kitöltő vendég programterve (az élő beállítások szerint);
+     * null, ha a landing nem küld tervet. Megadott napszaknál a késleltetés utáni első
+     * ilyen időpont, magyar idő szerint.
+     */
+    public function planSendAt(): ?Carbon
+    {
+        if (! $this->setting('plan_pdf')) {
+            return null;
+        }
+
+        $sendAt = now()->addMinutes((int) ($this->settings['plan_pdf_delay'] ?? 0));
+        $time = $this->settings['plan_pdf_time'] ?? null;
+
+        if ($time !== null) {
+            $slot = $sendAt->copy()->timezone(config('app.timezone'))->setTimeFromTimeString($time);
+            $sendAt = $slot->lessThan($sendAt) ? $slot->addDay() : $slot;
+        }
+
+        return $sendAt->timezone(config('app.timezone'));
+    }
 }

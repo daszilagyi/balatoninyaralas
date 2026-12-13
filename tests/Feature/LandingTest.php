@@ -202,7 +202,7 @@ describe('arculat és beállítások', function () {
 
         expect($landing->draft['brand'])->toBe('pelso')
             ->and($landing->draft['theme'])->toBe(['preset' => 'alap'])
-            ->and($landing->draft['settings'])->toBe(['noindex' => true, 'language_switcher' => true]);
+            ->and($landing->draft['settings'])->toBe(['noindex' => true, 'language_switcher' => true, 'plan_pdf' => false, 'plan_newsletter' => false]);
     });
 });
 

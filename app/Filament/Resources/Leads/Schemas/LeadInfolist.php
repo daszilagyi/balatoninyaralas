@@ -75,6 +75,20 @@ class LeadInfolist
                                 $record->newsletter_note,
                             ])))
                             ->placeholder('–'),
+                        TextEntry::make('plan_state')
+                            ->label('Programterv (PDF)')
+                            ->state(function (LandingSubmission $record) {
+                                $format = fn (Carbon $date) => $date->timezone(config('app.timezone'))->format('Y. m. d. H:i');
+
+                                return array_values(array_filter([
+                                    $record->plan_sent_at ? ($record->plan_channel === 'mailerlite' ? 'Link átadva a MailerLite-nak – ' : 'Elküldve – ').$format($record->plan_sent_at) : null,
+                                    $record->plan_send_at ? 'Időzítve – '.$format($record->plan_send_at) : null,
+                                    $record->plan_error,
+                                ])) ?: null;
+                            })
+                            ->listWithLineBreaks()
+                            ->placeholder('–')
+                            ->visible(fn (LandingSubmission $record) => $record->hasPlan()),
                         TextEntry::make('is_test')
                             ->label('Tesztkitöltés (előnézetből)')
                             ->formatStateUsing(fn (bool $state) => $state ? 'Igen' : 'Nem'),

@@ -38,7 +38,7 @@ fail() {
 # --- Közös storage és .env -------------------------------------------------
 mkdir -p shared/storage/app/public shared/storage/framework/cache/data \
          shared/storage/framework/sessions shared/storage/framework/views \
-         shared/storage/logs shared/backups
+         shared/storage/logs shared/storage/fonts shared/backups
 chmod 700 shared/backups
 rm -rf "$NEW/storage"
 ln -s ../../shared/storage "$NEW/storage"

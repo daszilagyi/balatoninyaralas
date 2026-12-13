@@ -50,7 +50,7 @@ return [
         // Tervezett, még nem aktív nyelvek kódjai – hogy később ne ütközzenek.
         'de', 'pl',
         'admin', 'mcp', 'oauth', 'storage', 'build', 'static', 'livewire',
-        'filament', 'up', 'kuldes', 'elonezet', 'leiratkozas', 'kepfeltoltes', 'keret', 'keret-elonezet', 'mailerlite', 'login', 'sitemap.xml', 'robots.txt',
+        'filament', 'up', 'kuldes', 'elonezet', 'leiratkozas', 'kepfeltoltes', 'keret', 'keret-elonezet', 'mailerlite', 'programterv', 'login', 'sitemap.xml', 'robots.txt',
         'css', 'js', 'fonts', 'favicon.ico', 'index.php',
     ],
 
@@ -117,6 +117,9 @@ return [
             // Nyitott kérdés (CLAUDE.md 1.): az üzemeltető pontos cégadatai.
             'controller' => env('BRAND_PELSO_CONTROLLER'),
             'privacy_url' => env('BRAND_PELSO_PRIVACY_URL'),
+            // A programterv PDF-ben: foglalási link és kapcsolat.
+            'booking_url' => 'https://pelsocamping.hu/booking_new/',
+            'contact_email' => 'info@pelsocamping.hu',
             // Alapértelmezett lead-címzettek (vesszővel); a landing settings.lead_recipients felülírja.
             'lead_recipients' => array_values(array_filter(array_map('trim', explode(',', (string) env('BRAND_PELSO_LEAD_RECIPIENTS', ''))))),
             // Hírlevél (MailerLite): kulcs nélkül ki van kapcsolva. Beállítás: php artisan mailerlite:setup
