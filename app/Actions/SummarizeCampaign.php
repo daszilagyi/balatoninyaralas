@@ -2,10 +2,12 @@
 
 namespace App\Actions;
 
+use App\Enums\NewsletterStatus;
 use App\Landing\Blocks\QuizBlock;
 use App\Landing\HtmlLanding;
 use App\Models\Landing;
 use App\Models\LandingSubmission;
+use App\Support\MailerLite;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -70,6 +72,7 @@ class SummarizeCampaign
                 'elozo_idoszak' => (int) $previous->sum(),
                 'visszahivast_ker' => $submissions->where('callback_requested', true)->count(),
             ],
+            'hirlevel_kapcsolat' => MailerLite::brands() === [] ? 'nincs beállítva' : 'beállítva (MailerLite)',
             'landingek' => $perLanding,
             'tesztkitoltesek_kihagyva' => $tests,
             'megjegyzes' => 'A megtekintéseket még nem mérjük, ezért konverziós arány nincs; az „elozo_idoszak” az ugyanilyen hosszú megelőző időszak kitöltéseinek száma. Személyes adat (név, e-mail, telefon, üzenet) nincs az összesítőben.',
@@ -79,7 +82,7 @@ class SummarizeCampaign
     private function query(?Landing $landing, Carbon $from, Carbon $until, bool $includeTests): Builder
     {
         return LandingSubmission::query()
-            ->select(['id', 'landing_id', 'locale', 'answers', 'segment', 'score', 'result_key', 'status', 'callback_requested', 'consents', 'marketing_withdrawn_at', 'utm', 'is_test', 'created_at'])
+            ->select(['id', 'landing_id', 'locale', 'answers', 'segment', 'score', 'result_key', 'status', 'callback_requested', 'consents', 'marketing_withdrawn_at', 'newsletter_status', 'utm', 'is_test', 'created_at'])
             ->where('created_at', '>=', $from)
             ->where('created_at', '<', $until)
             ->when(! $includeTests, fn ($query) => $query->where('is_test', false))
@@ -108,6 +111,7 @@ class SummarizeCampaign
             'hetente' => $daily ? null : $this->counts($rows->map(fn (LandingSubmission $row) => $row->created_at->timezone(config('app.timezone'))->startOfWeek()->format('Y-m-d').' hete'), sortByKey: true),
             'visszahivast_ker' => ['db' => $callbacks, 'arany_szazalek' => $percent($callbacks)],
             'marketing_hozzajarulas' => ['db' => $marketing, 'arany_szazalek' => $percent($marketing)],
+            'hirlevel_lista' => MailerLite::forBrand($landing->brand) === null ? null : $this->newsletter($rows),
             'allapotok' => $this->counts($rows->map(fn (LandingSubmission $row) => $row->status->getLabel())),
             'szegmensek' => $this->counts($rows->pluck('segment')),
             'eredmenyek' => $this->counts($rows->pluck('result_key')),
@@ -119,6 +123,21 @@ class SummarizeCampaign
             ]) ?: null,
             'nyelvek' => $this->counts($rows->pluck('locale')),
         ], fn (mixed $value) => $value !== null && $value !== []);
+    }
+
+    /**
+     * A hírlevélre feliratkozottak átadása a MailerLite-nak.
+     *
+     * @param  Collection<int, LandingSubmission>  $rows
+     * @return array{atadva: int, varakozik: int, nem_adhato_at: int}
+     */
+    private function newsletter(Collection $rows): array
+    {
+        $rows = $rows->filter(fn (LandingSubmission $row) => ! $row->is_test && $row->hasMarketingConsent());
+        $synced = $rows->where('newsletter_status', NewsletterStatus::Synced)->count();
+        $rejected = $rows->where('newsletter_status', NewsletterStatus::Rejected)->count();
+
+        return ['atadva' => $synced, 'varakozik' => $rows->count() - $synced - $rejected, 'nem_adhato_at' => $rejected];
     }
 
     /**

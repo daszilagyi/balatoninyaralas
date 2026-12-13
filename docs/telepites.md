@@ -210,6 +210,31 @@ A sima `php` itt a 8.1-es parancssori PHP lenne – mindig a teljes utat add meg
 4. Belépés: `https://<domain>/admin` (az `ADMIN_EMAILS` első címe + a `SEED_ADMIN_PASSWORD`).
 5. Utána töröld a `SEED_ADMIN_PASSWORD` sort a `shared/.env`-ből, és a `current` mappában futtasd: `/opt/cpanel/ea-php84/root/usr/bin/php artisan optimize`.
 
+## 8. Hírlevél (MailerLite)
+
+Aki a landingen bejelöli a marketing-hozzájárulást, annak a címe átkerül a MailerLite-ba; a marketinges leveleket onnan küldjük. Amíg az API-kulcs és a csoport nincs megadva, a kapcsolat ki van kapcsolva.
+
+1. MailerLite → *Integrations* → **MailerLite API** → új token (csak egyszer látszik). Ha a tokent létrehozó felhasználót törlik, a token megszűnik.
+2. A `shared/.env`-be: `BRAND_PELSO_MAILERLITE_API_KEY='<token>'`.
+3. A `current` mappában (teljes PHP-úttal):
+   ```bash
+   PHP=/opt/cpanel/ea-php84/root/usr/bin/php
+   $PHP artisan optimize && $PHP artisan mailerlite:setup
+   ```
+   Ez kipróbálja a kulcsot, és létrehozza a MailerLite-ban a „Weboldal – Pelso Camping” csoportot, a `Nyelv` és `Landing` mezőt és a leiratkozás-jelzést (webhook), majd kiír két sort.
+4. A kiírt `…GROUP_ID` és `…WEBHOOK_SECRET` sort is a `.env`-be, utána `$PHP artisan optimize`. Az átadás ettől kezdve él; **a korábban hozzájárulást adó, még meglévő leadek is átkerülnek** (15 percenként legfeljebb 50).
+5. Ajánlott: MailerLite → *Account settings* → *Subscribe settings* → **Double opt-in for API and integrations**.
+
+Mi megy át: e-mail-cím, név, nyelv, a landing neve és a hozzájárulás időpontja. Telefonszám, üzenet és kvízválasz nem.
+
+- **Kampányonként**: minden landing saját csoportot kap a MailerLite-ban (`Kampány: <cím> (#szám)`), az első átadáskor jön létre. A közös csoportba is mindenki bekerül.
+- **Szóban kért megkeresés**: admin → *Leadek* → szűrés landingre → kijelölés → *Hírlevéllistára (MailerLite)*. A hozzájárulás útja, ideje és rögzítője a lead mellett megmarad.
+- Hiba esetén a lead adatlapján látszik az ok, és a rendszer 15 percenként újrapróbálja.
+- A leiratkozás mindkét irányban átmegy. Aki leiratkozott, csak új hozzájárulással kerül vissza.
+- **Törlési kérésnél** (GDPR) a MailerLite-ban is törölni kell a címet (*Forget*); a lead törlése azt nem végzi el. A 12 hónapos lead-törlés a hírlevéllistát nem érinti.
+- Bekapcsolás előtt az adatkezelési tájékoztatóban szerepeljen a MailerLite mint adatfeldolgozó.
+- Jelszavas védelem (`BASIC_AUTH_*`) mellett a leiratkozás-jelzés nem ér ide.
+
 ## Kiadás (minden további telepítés)
 
 ```bash

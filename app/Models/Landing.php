@@ -32,6 +32,7 @@ use Illuminate\Support\Str;
  * @property array<string, ?string>|null $title
  * @property array<string, ?string>|null $meta_description
  * @property ?string $brand
+ * @property ?string $newsletter_group_id
  * @property list<array<string, mixed>>|null $blocks
  * @property array<string, mixed>|null $theme
  * @property array<string, mixed>|null $settings

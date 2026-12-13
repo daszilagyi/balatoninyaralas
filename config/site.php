@@ -50,7 +50,7 @@ return [
         // Tervezett, még nem aktív nyelvek kódjai – hogy később ne ütközzenek.
         'de', 'pl',
         'admin', 'mcp', 'oauth', 'storage', 'build', 'static', 'livewire',
-        'filament', 'up', 'kuldes', 'elonezet', 'leiratkozas', 'kepfeltoltes', 'keret', 'keret-elonezet', 'login', 'sitemap.xml', 'robots.txt',
+        'filament', 'up', 'kuldes', 'elonezet', 'leiratkozas', 'kepfeltoltes', 'keret', 'keret-elonezet', 'mailerlite', 'login', 'sitemap.xml', 'robots.txt',
         'css', 'js', 'fonts', 'favicon.ico', 'index.php',
     ],
 
@@ -119,6 +119,12 @@ return [
             'privacy_url' => env('BRAND_PELSO_PRIVACY_URL'),
             // Alapértelmezett lead-címzettek (vesszővel); a landing settings.lead_recipients felülírja.
             'lead_recipients' => array_values(array_filter(array_map('trim', explode(',', (string) env('BRAND_PELSO_LEAD_RECIPIENTS', ''))))),
+            // Hírlevél (MailerLite): kulcs nélkül ki van kapcsolva. Beállítás: php artisan mailerlite:setup
+            'mailerlite' => [
+                'api_key' => env('BRAND_PELSO_MAILERLITE_API_KEY'),
+                'group_id' => env('BRAND_PELSO_MAILERLITE_GROUP_ID'),
+                'webhook_secret' => env('BRAND_PELSO_MAILERLITE_WEBHOOK_SECRET'),
+            ],
         ],
     ],
 

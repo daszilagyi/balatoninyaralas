@@ -3,12 +3,14 @@
 namespace App\Actions;
 
 use App\Enums\RevisionEvent;
+use App\Jobs\SubscribeToNewsletter;
 use App\Landing\Blocks\FormBlock;
 use App\Landing\Blocks\QuizBlock;
 use App\Landing\HtmlLanding;
 use App\Landing\ResultPayload;
 use App\Models\Landing;
 use App\Models\LandingSubmission;
+use App\Support\MailerLite;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Validator;
@@ -131,9 +133,13 @@ class StoreSubmission
             'is_test' => $isTest,
         ])->save();
 
-        // Tesztkitöltés (előnézet) nem küld levelet.
+        // Tesztkitöltés (előnézet) nem küld levelet, és nem kerül a hírlevéllistára.
         if (! $isTest) {
             $this->sendMails->handle($submission);
+
+            if ($submission->hasMarketingConsent() && MailerLite::forBrand($landing->brand) !== null) {
+                SubscribeToNewsletter::dispatch($submission);
+            }
         }
 
         return $submission;
