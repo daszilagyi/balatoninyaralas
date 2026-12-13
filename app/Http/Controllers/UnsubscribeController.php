@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\WithdrawMarketingConsent;
 use App\Models\LandingSubmission;
-use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
@@ -20,9 +20,9 @@ class UnsubscribeController extends Controller
         return $this->page($submission, done: ! $submission->hasMarketingConsent(), action: request()->fullUrl());
     }
 
-    public function store(Request $request, LandingSubmission $submission): Response
+    public function store(LandingSubmission $submission, WithdrawMarketingConsent $withdraw): Response
     {
-        $submission->withdrawMarketing();
+        $withdraw->handle($submission);
 
         return $this->page($submission, done: true);
     }

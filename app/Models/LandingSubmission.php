@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\LeadStatus;
+use App\Enums\NewsletterStatus;
 use App\Landing\Blocks\QuizBlock;
+use App\Support\MailerLite;
 use Database\Factories\LandingSubmissionFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,6 +30,9 @@ use Illuminate\Support\Facades\URL;
  * @property array<string, mixed>|null $details
  * @property array{privacy: array{at: string, version: string}, marketing: array{at: string, version: string}|null} $consents
  * @property ?Carbon $marketing_withdrawn_at
+ * @property ?NewsletterStatus $newsletter_status
+ * @property ?Carbon $newsletter_status_at
+ * @property ?string $newsletter_note
  * @property bool $callback_requested
  * @property array<string, string>|null $utm
  * @property LeadStatus $status
@@ -67,6 +72,8 @@ class LandingSubmission extends Model
             'status' => LeadStatus::class,
             'offer_sent_at' => 'datetime',
             'marketing_withdrawn_at' => 'datetime',
+            'newsletter_status' => NewsletterStatus::class,
+            'newsletter_status_at' => 'datetime',
         ];
     }
 
@@ -95,6 +102,33 @@ class LandingSubmission extends Model
     }
 
     /**
+     * Hozzájárulást adott, de még nincs (sikeresen) átadva a hírlevélküldőnek. Csak azok
+     * a márkák, amelyeknél a kapcsolat be van állítva.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeAwaitingNewsletter(Builder $query): void
+    {
+        $query
+            ->where('is_test', false)
+            ->whereNotNull('consents->marketing->at')
+            ->whereNull('marketing_withdrawn_at')
+            ->where(fn (Builder $query) => $query->whereNull('newsletter_status')->orWhere('newsletter_status', NewsletterStatus::Failed))
+            ->whereHas('landing', fn (Builder $query) => $query->whereIn('brand', MailerLite::brands()));
+    }
+
+    /** Van-e a címnek élő (vissza nem vont) marketing-hozzájárulása. */
+    public static function hasActiveMarketingConsent(string $email): bool
+    {
+        return static::query()
+            ->where('email_hash', self::emailHash($email))
+            ->where('is_test', false)
+            ->whereNotNull('consents->marketing->at')
+            ->whereNull('marketing_withdrawn_at')
+            ->exists();
+    }
+
+    /**
      * Kulcsolt hash az e-mail-címről: a titkosított cím helyett ezzel kereshető
      * (leiratkozás). Az alkalmazás kulcsa nélkül nem visszafejthető, nem próbálgatható.
      */
@@ -118,6 +152,15 @@ class LandingSubmission extends Model
     {
         return static::query()
             ->where(fn (Builder $query) => $query->whereKey($this->getKey())->when($this->email_hash, fn (Builder $query, string $hash) => $query->orWhere('email_hash', $hash)))
+            ->whereNull('marketing_withdrawn_at')
+            ->update(['marketing_withdrawn_at' => now()]);
+    }
+
+    /** Ugyanaz a cím hash-e alapján (a hírlevélküldő jelzésére). */
+    public static function withdrawMarketingFor(string $emailHash): int
+    {
+        return static::query()
+            ->where('email_hash', $emailHash)
             ->whereNull('marketing_withdrawn_at')
             ->update(['marketing_withdrawn_at' => now()]);
     }

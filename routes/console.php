@@ -14,6 +14,13 @@ Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3')
     ->runInBackground();
 
 /*
+| Hírlevél: a még át nem adott, hozzájárulást adó leadek (MailerLite) – pótlás és újrapróbálás.
+| Beállított kapcsolat nélkül nem csinál semmit.
+*/
+
+Schedule::command('newsletter:sync')->everyFifteenMinutes()->withoutOverlapping();
+
+/*
 | Megőrzés: a 12 hónapnál régebbi leadek (és a 30 napnál régebbi tesztkitöltések)
 | törlése – LandingSubmission::prunable().
 */

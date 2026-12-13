@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 use Throwable;
 
 #[Name('kampany_osszesito')]
-#[Description('Kitöltések összesítése egy időszakra, landingenként vagy egy landingre: darabszám és az előző, ugyanilyen hosszú időszak, napi/heti bontás, visszahívás-kérések, marketing-hozzájárulások, lead-állapotok, szegmensek, eredmények (pl. ajánlott szállás), válaszeloszlás kérdésenként, forrás (UTM), nyelv. Személyes adatot (név, e-mail, telefon) nem ad – egyes leadeket nem lehet lekérni. Alapból az utolsó 30 nap, tesztkitöltések nélkül.')]
+#[Description('Kitöltések összesítése egy időszakra, landingenként vagy egy landingre: darabszám és az előző, ugyanilyen hosszú időszak, napi/heti bontás, visszahívás-kérések, marketing-hozzájárulások, a hírlevéllistára (MailerLite) átadott feliratkozók száma, lead-állapotok, szegmensek, eredmények (pl. ajánlott szállás), válaszeloszlás kérdésenként, forrás (UTM), nyelv. Személyes adatot (név, e-mail, telefon) nem ad – egyes leadeket nem lehet lekérni. Alapból az utolsó 30 nap, tesztkitöltések nélkül.')]
 #[IsReadOnly]
 class KampanyOsszesito extends McpTool
 {

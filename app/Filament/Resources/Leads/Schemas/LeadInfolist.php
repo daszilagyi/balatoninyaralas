@@ -66,6 +66,14 @@ class LeadInfolist
                         TextEntry::make('consent_marketing')
                             ->label('Marketing-hozzájárulás')
                             ->state(fn (LandingSubmission $record) => self::consent($record->consents['marketing'] ?? null).($record->marketing_withdrawn_at ? ' – visszavonva: '.$record->marketing_withdrawn_at->timezone(config('app.timezone'))->format('Y. m. d. H:i') : '')),
+                        TextEntry::make('newsletter')
+                            ->label('Hírlevéllista (MailerLite)')
+                            ->state(fn (LandingSubmission $record) => $record->newsletter_status === null ? null : implode(' – ', array_filter([
+                                $record->newsletter_status->getLabel(),
+                                $record->newsletter_status_at?->timezone(config('app.timezone'))->format('Y. m. d. H:i'),
+                                $record->newsletter_note,
+                            ])))
+                            ->placeholder('–'),
                         TextEntry::make('is_test')
                             ->label('Tesztkitöltés (előnézetből)')
                             ->formatStateUsing(fn (bool $state) => $state ? 'Igen' : 'Nem'),

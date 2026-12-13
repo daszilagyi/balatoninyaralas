@@ -3,6 +3,7 @@
 use App\Http\Controllers\ImageUploadController;
 use App\Http\Controllers\LandingFrameController;
 use App\Http\Controllers\LandingPreviewController;
+use App\Http\Controllers\MailerLiteWebhookController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\UnsubscribeController;
@@ -64,6 +65,10 @@ Route::withoutMiddleware([
     Route::post('/leiratkozas/{submission}', [UnsubscribeController::class, 'store'])
         ->middleware(['signed', 'throttle:submissions'])
         ->whereNumber('submission');
+
+    // A hírlevélküldő jelzése leiratkozásról (aláírt kérés, a vezérlő ellenőrzi).
+    Route::post('/mailerlite/webhook/{brand}', MailerLiteWebhookController::class)
+        ->name('mailerlite.webhook');
 
     // Képfeltöltő oldal Claude-tól kért, aláírt, lejáró linkkel (kep_feltolto_link).
     Route::get('/kepfeltoltes/{user}', [ImageUploadController::class, 'show'])
