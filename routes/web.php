@@ -5,6 +5,7 @@ use App\Http\Controllers\LandingFrameController;
 use App\Http\Controllers\LandingPreviewController;
 use App\Http\Controllers\MailerLiteWebhookController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\PlanPdfController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\UnsubscribeController;
 use App\Http\Middleware\SetLocale;
@@ -65,6 +66,12 @@ Route::withoutMiddleware([
     Route::post('/leiratkozas/{submission}', [UnsubscribeController::class, 'store'])
         ->middleware(['signed', 'throttle:submissions'])
         ->whereNumber('submission');
+
+    // A vendég programterve PDF-ben: titkos link a MailerLite levelében.
+    Route::get('/programterv/{token}', PlanPdfController::class)
+        ->middleware('throttle:30,1')
+        ->where('token', '[A-Za-z0-9]{40}')
+        ->name('lead.plan');
 
     // A hírlevélküldő jelzése leiratkozásról (aláírt kérés, a vezérlő ellenőrzi).
     Route::post('/mailerlite/webhook/{brand}', MailerLiteWebhookController::class)

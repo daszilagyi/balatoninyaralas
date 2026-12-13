@@ -110,6 +110,12 @@ class LandingForm
                             ->format('H:i')
                             ->helperText('Ha megadod, a várakozás utáni első ilyen időpontban megy ki, pl. 09:00.')
                             ->visible(fn (Get $get) => (bool) $get('settings.plan_pdf')),
+                        Toggle::make('settings.plan_newsletter')
+                            ->label('A terv levelét a MailerLite küldi')
+                            ->helperText('Csak akkor kapcsold be, ha a MailerLite-ban él az automatizmus. Aki nem járult hozzá a marketinghez, annak továbbra is a weboldal küldi, csatolt PDF-fel.')
+                            ->default(LandingSchema::SETTINGS['plan_newsletter'])
+                            ->visible(fn (Get $get) => (bool) $get('settings.plan_pdf'))
+                            ->columnSpanFull(),
                         TagsInput::make('settings.lead_recipients')
                             ->label('Lead-értesítés címzettjei')
                             ->placeholder('nev@pelda.hu')

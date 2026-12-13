@@ -35,7 +35,7 @@ class PlanActions
                 ->authorize('update')
                 ->visible(fn (LandingSubmission $record) => $record->hasPlan() && ! $record->is_test)
                 ->modalDescription(fn (LandingSubmission $record) => $record->plan_sent_at === null
-                    ? 'A vendég a megadott időpontban, e-mailben, PDF-ben kapja meg a tervét.'
+                    ? 'A vendég a megadott időpontban, e-mailben kapja meg a tervét.'
                     : 'A vendég már megkapta a tervét ('.$record->plan_sent_at->timezone(config('app.timezone'))->format('Y. m. d. H:i').'), most újra elküldöd.')
                 ->modalSubmitActionLabel('Időzítés')
                 ->fillForm(fn (LandingSubmission $record) => ['plan_send_at' => $record->plan_send_at ?? now()])

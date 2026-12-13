@@ -54,7 +54,7 @@ describe('admin', function () {
         $landing = Landing::sole();
         expect($landing->draft['slug']['hu'])->toBe('tavaszi-ajanlat')
             ->and($landing->draft['theme']['preset'])->toBe('alap')
-            ->and($landing->draft['settings'])->toBe(['noindex' => true, 'language_switcher' => true, 'plan_pdf' => false])
+            ->and($landing->draft['settings'])->toBe(['noindex' => true, 'language_switcher' => true, 'plan_pdf' => false, 'plan_newsletter' => false])
             ->and($landing->draft['brand'])->toBe('pelso');
     });
 

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 
 /**
  * Egy landing kitöltése (lead). A kapcsolattartási adatok titkosítva tárolódnak,
@@ -37,6 +38,8 @@ use Illuminate\Support\Facades\URL;
  * @property ?Carbon $plan_sent_at
  * @property int $plan_sends
  * @property ?string $plan_error
+ * @property ?string $plan_channel A legutóbbi küldés útja: mailerlite vagy email
+ * @property ?string $plan_token
  * @property bool $callback_requested
  * @property array<string, string>|null $utm
  * @property LeadStatus $status
@@ -139,6 +142,16 @@ class LandingSubmission extends Model
     public function hasPlan(): bool
     {
         return filled($this->details['plan'] ?? null);
+    }
+
+    /** A terv PDF-jének titkos linkje; a token az első használatkor készül. */
+    public function planUrl(): string
+    {
+        if ($this->plan_token === null) {
+            $this->forceFill(['plan_token' => Str::random(40)])->save();
+        }
+
+        return route('lead.plan', ['token' => $this->plan_token]);
     }
 
     /** Élő hozzájárulással át van adva a hírlevélküldőnek. */

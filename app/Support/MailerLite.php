@@ -21,7 +21,10 @@ class MailerLite
     private const VERSION = '2026-12-13';
 
     /** A lead saját mezői a MailerLite-ban: kulcs => név (a kulcsot a MailerLite a névből képzi). */
-    public const FIELDS = ['nyelv' => 'Nyelv', 'landing' => 'Landing'];
+    public const FIELDS = ['nyelv' => 'Nyelv', 'landing' => 'Landing', self::PLAN_FIELD => 'Programterv link'];
+
+    /** A programterv PDF-jének linkje; a frissülése indítja a MailerLite-ban a levelet. */
+    public const PLAN_FIELD = 'programterv_link';
 
     private function __construct(private string $apiKey, private string $groupId) {}
 
@@ -79,6 +82,15 @@ class MailerLite
             'opted_in_at' => $optedInAt,
             'resubscribe' => $resubscribe ?: null,
         ], fn (mixed $value) => $value !== null))->throw();
+    }
+
+    /**
+     * @param  array<string, string>  $fields
+     * @return array<string, mixed> a feliratkozó mezői a mentés után
+     */
+    public function updateFields(string $subscriberId, array $fields): array
+    {
+        return (array) $this->http()->put("/subscribers/{$subscriberId}", ['fields' => $fields])->throw()->json('data.fields');
     }
 
     public function unsubscribe(string $subscriberId): void

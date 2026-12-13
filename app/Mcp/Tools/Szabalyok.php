@@ -56,6 +56,7 @@ class Szabalyok extends McpTool
                     'noindex' => 'true: rejtve a keresők elől (kampányoldalnál alapértelmezett).',
                     'language_switcher' => 'Nyelvváltó megjelenítése (alapból true).',
                     'plan_pdf' => 'A vendég terve külön levélben, PDF-mellékletként (alap: false). Csak olyan saját HTML-es oldalnál működik, amely a beküldéskor a plan sorokat is átadja. Azonnali küldésnél ez a levél váltja a köszönőlevelet.',
+                    'plan_newsletter' => 'true: a marketinghez hozzájárulóknak a terv levelét a MailerLite automatizmusa küldi, a PDF linkjével (alap: false). Csak akkor kapcsold be, ha a felhasználó megerősítette, hogy a MailerLite-ban él az automatizmus; különben a vendég nem kap levelet. A többieknek mindig a platform küldi, csatolt PDF-fel.',
                     'plan_pdf_delay' => 'A PDF küldése a kitöltés után ennyi perccel (0 = azonnal, 60 = 1 óra, 1440 = 1 nap; legfeljebb '.LandingSchema::MAX_PLAN_DELAY.'). Csak az ezután érkező kitöltésekre érvényes.',
                     'plan_pdf_time' => 'Napszak ÓÓ:PP alakban (pl. "09:00", magyar idő): a várakozás utáni első ilyen időpontban megy ki. Nem kötelező.',
                     'lead_recipients' => 'Kik kapjanak e-mailt az új kitöltésekről (legfeljebb '.LandingSchema::MAX_LEAD_RECIPIENTS.' cím); ha nincs megadva, a márka alapértelmezett címzettjei.',

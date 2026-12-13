@@ -12,7 +12,10 @@ use App\Models\CatalogItem;
 use App\Models\Landing;
 use App\Models\LandingSubmission;
 use App\Models\User;
+use App\Support\MailerLite;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -234,5 +237,88 @@ describe('admin', function () {
 
         Livewire::test(ViewLead::class, ['record' => $this->lead->getKey()])->assertSee('többszöri próbálkozásra sem sikerült');
         LandingServer::actingAs($this->owner)->tool(KampanyOsszesito::class)->assertOk()->assertSee('"programterv_pdf":{"elkuldve":0,"idozitve":1}');
+    });
+});
+
+describe('a levelet a MailerLite küldi', function () {
+    beforeEach(function () {
+        config(['site.brands.pelso.mailerlite' => ['api_key' => 'teszt-kulcs', 'group_id' => '1001', 'webhook_secret' => 'titok']]);
+        $this->landing = planLanding(['plan_pdf' => true, 'plan_newsletter' => true]);
+    });
+
+    /** A MailerLite válaszai: a feliratkozó állapota, és hogy a fiókban megvan-e a link mezője. */
+    function fakePlanHandOver(string $status = 'active', bool $fieldExists = true, int $updateStatus = 200): void
+    {
+        Http::fake([
+            MailerLite::BASE_URL.'/groups?*' => Http::response(['data' => []]),
+            MailerLite::BASE_URL.'/groups' => Http::response(['data' => ['id' => '2002', 'name' => 'Kampány']], 201),
+            MailerLite::BASE_URL.'/subscribers' => Http::response(['data' => ['id' => '1']]),
+            MailerLite::BASE_URL.'/subscribers/*' => fn (Request $request) => $request->method() === 'PUT'
+                ? Http::response(['data' => ['fields' => $fieldExists ? $request['fields'] : ['name' => 'Anna']]], $updateStatus)
+                : Http::response(['data' => ['id' => '1', 'status' => $status]]),
+        ]);
+    }
+
+    it('a hozzájárulást adó vendég linkje a MailerLite-ba kerül, saját levél nem megy, a link a PDF-et nyitja', function () {
+        fakePlanHandOver();
+        submitLead($this->landing, planSubmission(['consent_marketing' => true]))->assertOk();
+        $this->artisan('plan:send');
+
+        $lead = LandingSubmission::sole();
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT'
+            && $request->data() === ['fields' => ['programterv_link' => $lead->planUrl().'?v=1']]);
+        Mail::assertNotSent(PlanReady::class);
+        expect($lead)->plan_channel->toBe('mailerlite')->plan_sends->toBe(1);
+
+        // A MailerLite mérési paramétereket fűzhet a linkhez.
+        $response = $this->get($lead->planUrl().'?v=1&utm_source=mailerlite')->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
+        expect($response->getContent())->toStartWith('%PDF-');
+        $this->get('/programterv/'.str_repeat('a', 40))->assertNotFound();
+    });
+
+    it('az átírt tervnél a mező értéke is változik, hogy a levél újra elinduljon', function () {
+        fakePlanHandOver();
+        submitLead($this->landing, planSubmission(['consent_marketing' => true]));
+        $this->artisan('plan:send');
+        submitLead($this->landing, planSubmission(['consent_marketing' => true, 'plan' => ['1. nap – este: Új program']]));
+        $this->artisan('plan:send');
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PUT' && str_ends_with($request['fields']['programterv_link'], '?v=2'));
+    });
+
+    it('hozzájárulás nélkül semmi nem megy a MailerLite-ba, a saját levelünk viszi a PDF-et', function () {
+        Http::fake();
+        submitLead($this->landing, planSubmission());
+        $this->artisan('plan:send');
+
+        Http::assertNothingSent();
+        Mail::assertSent(PlanReady::class, 1);
+        expect(LandingSubmission::sole()->plan_channel)->toBe('email');
+    });
+
+    it('ha a MailerLite nem tudja kiküldeni, a saját levelünk megy', function (string $status, bool $fieldExists, int $updateStatus) {
+        fakePlanHandOver($status, $fieldExists, $updateStatus);
+        submitLead($this->landing, planSubmission(['consent_marketing' => true]));
+        $this->artisan('plan:send');
+
+        Mail::assertSent(PlanReady::class, 1);
+        expect(LandingSubmission::sole()->plan_channel)->toBe('email');
+    })->with([
+        'megerősítésre vár' => ['unconfirmed', true, 200],
+        'visszapattanó cím' => ['bounced', true, 200],
+        'hiányzik a mező' => ['active', false, 200],
+        'hibát jelez' => ['active', true, 500],
+    ]);
+
+    it('a beállítás nélkül a hozzájárulást adónak is a saját levelünk megy', function () {
+        fakePlanHandOver();
+        $landing = publishedLanding([...$this->landing->workingCopy(), 'settings' => ['plan_pdf' => true]], $this->landing);
+        submitLead($landing, planSubmission(['consent_marketing' => true]));
+        $this->artisan('plan:send');
+
+        Http::assertNotSent(fn (Request $request) => $request->method() === 'PUT');
+        Mail::assertSent(PlanReady::class, 1);
     });
 });

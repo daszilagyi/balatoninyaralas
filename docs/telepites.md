@@ -221,7 +221,7 @@ Aki a landingen bejelöli a marketing-hozzájárulást, annak a címe átkerül 
    PHP=/opt/cpanel/ea-php84/root/usr/bin/php
    $PHP artisan optimize && $PHP artisan mailerlite:setup
    ```
-   Ez kipróbálja a kulcsot, és létrehozza a MailerLite-ban a „Weboldal – Pelso Camping” csoportot, a `Nyelv` és `Landing` mezőt és a leiratkozás-jelzést (webhook), majd kiír két sort.
+   Ez kipróbálja a kulcsot, és létrehozza a MailerLite-ban a „Weboldal – Pelso Camping” csoportot, a `Nyelv`, `Landing` és `Programterv link` mezőt és a leiratkozás-jelzést (webhook), majd kiír két sort.
 4. A kiírt `…GROUP_ID` és `…WEBHOOK_SECRET` sort is a `.env`-be, utána `$PHP artisan optimize`. Az átadás ettől kezdve él; **a korábban hozzájárulást adó, még meglévő leadek is átkerülnek** (15 percenként legfeljebb 50).
 5. Ajánlott: MailerLite → *Account settings* → *Subscribe settings* → **Double opt-in for API and integrations**.
 
@@ -234,6 +234,26 @@ Mi megy át: e-mail-cím, név, nyelv, a landing neve és a hozzájárulás idő
 - **Törlési kérésnél** (GDPR) a MailerLite-ban is törölni kell a címet (*Forget*); a lead törlése azt nem végzi el. A 12 hónapos lead-törlés a hírlevéllistát nem érinti.
 - Bekapcsolás előtt az adatkezelési tájékoztatóban szerepeljen a MailerLite mint adatfeldolgozó.
 - Jelszavas védelem (`BASIC_AUTH_*`) mellett a leiratkozás-jelzés nem ér ide.
+
+## 9. Programterv levele a MailerLite-ból
+
+A nyaralástervező kitöltője a tervét PDF-ben kapja meg. Aki hozzájárult a marketinghez, annak a MailerLite küldi a levelet a PDF linkjével; a többieknek a weboldal, csatolt PDF-fel.
+
+1. A szerveren egyszer (létrehozza a `Programterv link` mezőt; a `.env`-hez nem kell nyúlni):
+   ```bash
+   /opt/cpanel/ea-php84/root/usr/bin/php ~/balatoninyaralas/current/artisan mailerlite:setup
+   ```
+2. MailerLite → *Automations* → új automatizmus → indító: **Updated field**; mező: `Programterv link`; szabály: **Contains**; érték: `programterv`.
+3. Következő lépésnek **Email**, várakozás nélkül (az időzítést a weboldal végzi). Feladó: a cég címe. Javasolt szöveg:
+   - Tárgy: `Összeállítottuk a programodat`
+   - `Szia {$name}! Elkészült a személyre szabott balatoni programterved. Itt tudod megnyitni és letölteni:`
+   - Gomb: „Megnézem a tervemet”, a linkje: `{$programterv_link}`. Alá szövegként is: `{$programterv_link}`.
+4. Kapcsold be az automatizmust, **majd** a landingen: admin → *Landingek* → „Programterv küldése PDF-ben” és „A terv levelét a MailerLite küldi” → publikálás.
+5. Próba: töltsd ki az élő oldalt saját címmel, marketing-hozzájárulással. Jó, ha megjön a levél, és a gomb megnyitja a PDF-et. Ha a gomb nem működik, maradjon a szöveges link. Utána adminból (*Leadek* → a lead → „Terv kiküldése”) küldd újra: ilyenkor is meg kell jönnie a levélnek.
+
+- A lead adatlapján látszik, hogy a link át lett-e adva a MailerLite-nak, vagy a weboldal küldte a levelet. Azt, hogy a MailerLite ténylegesen kiküldte-e, csak ott lehet látni.
+- **Ha az automatizmust kikapcsolják, a landingen is ki kell kapcsolni** „A terv levelét a MailerLite küldi” beállítást, különben a hozzájárulást adó vendégek nem kapják meg a tervüket.
+- A link addig él, amíg a lead megvan (legfeljebb 12 hónap). Aki ismeri a linket, megnyithatja: a PDF-ben keresztnév, program és szállásajánlás van, elérhetőség nincs.
 
 ## Kiadás (minden további telepítés)
 

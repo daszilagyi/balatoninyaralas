@@ -27,6 +27,8 @@ final class LandingSchema
         'language_switcher' => true,
         // A vendég terve PDF-mellékletben, időzítve (csak ahol az oldal tervet küld: saját HTML).
         'plan_pdf' => false,
+        // A hozzájárulást adóknak a terv levelét a MailerLite automatizmusa küldi.
+        'plan_newsletter' => false,
     ];
 
     /** A programterv késleltetése (settings.plan_pdf_delay) percben: legfeljebb 30 nap. */

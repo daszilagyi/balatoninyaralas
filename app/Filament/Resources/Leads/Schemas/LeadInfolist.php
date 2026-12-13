@@ -81,7 +81,7 @@ class LeadInfolist
                                 $format = fn (Carbon $date) => $date->timezone(config('app.timezone'))->format('Y. m. d. H:i');
 
                                 return array_values(array_filter([
-                                    $record->plan_sent_at ? 'Elküldve – '.$format($record->plan_sent_at) : null,
+                                    $record->plan_sent_at ? ($record->plan_channel === 'mailerlite' ? 'Link átadva a MailerLite-nak – ' : 'Elküldve – ').$format($record->plan_sent_at) : null,
                                     $record->plan_send_at ? 'Időzítve – '.$format($record->plan_send_at) : null,
                                     $record->plan_error,
                                 ])) ?: null;

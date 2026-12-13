@@ -14,6 +14,8 @@ return new class extends Migration
             $table->timestamp('plan_sent_at')->nullable();
             $table->unsignedSmallInteger('plan_sends')->default(0);
             $table->string('plan_error')->nullable();
+            $table->string('plan_channel', 20)->nullable();
+            $table->string('plan_token', 64)->nullable()->unique();
         });
     }
 
@@ -21,7 +23,8 @@ return new class extends Migration
     {
         Schema::table('landing_submissions', function (Blueprint $table) {
             $table->dropIndex(['plan_send_at']);
-            $table->dropColumn(['plan_send_at', 'plan_sent_at', 'plan_sends', 'plan_error']);
+            $table->dropUnique(['plan_token']);
+            $table->dropColumn(['plan_send_at', 'plan_sent_at', 'plan_sends', 'plan_error', 'plan_channel', 'plan_token']);
         });
     }
 };
