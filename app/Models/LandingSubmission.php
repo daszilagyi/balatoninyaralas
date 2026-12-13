@@ -33,6 +33,10 @@ use Illuminate\Support\Facades\URL;
  * @property ?NewsletterStatus $newsletter_status
  * @property ?Carbon $newsletter_status_at
  * @property ?string $newsletter_note
+ * @property ?Carbon $plan_send_at
+ * @property ?Carbon $plan_sent_at
+ * @property int $plan_sends
+ * @property ?string $plan_error
  * @property bool $callback_requested
  * @property array<string, string>|null $utm
  * @property LeadStatus $status
@@ -55,6 +59,7 @@ class LandingSubmission extends Model
         'status' => 'new',
         'is_test' => false,
         'callback_requested' => false,
+        'plan_sends' => 0,
     ];
 
     protected function casts(): array
@@ -74,6 +79,9 @@ class LandingSubmission extends Model
             'marketing_withdrawn_at' => 'datetime',
             'newsletter_status' => NewsletterStatus::class,
             'newsletter_status_at' => 'datetime',
+            'plan_send_at' => 'datetime',
+            'plan_sent_at' => 'datetime',
+            'plan_sends' => 'integer',
         ];
     }
 
@@ -126,6 +134,11 @@ class LandingSubmission extends Model
             ->whereNotNull('consents->marketing->at')
             ->whereNull('marketing_withdrawn_at')
             ->exists();
+    }
+
+    public function hasPlan(): bool
+    {
+        return filled($this->details['plan'] ?? null);
     }
 
     /** Élő hozzájárulással át van adva a hírlevélküldőnek. */

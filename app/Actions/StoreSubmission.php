@@ -61,6 +61,9 @@ class StoreSubmission
 
     public const MAX_PLAN_LINE = 500;
 
+    /** Az oldalról átírt terv miatt ennyiszer mehet ki legfeljebb ugyanannak a vendégnek. */
+    private const MAX_PLAN_SENDS = 3;
+
     /**
      * @param  array<string, mixed>  $input
      * @return LandingSubmission|null null, ha a csapdamező ki volt töltve
@@ -105,6 +108,10 @@ class StoreSubmission
         $evaluated = $isHtml ? null : ResultPayload::evaluate($data, $valid['answers'] ?? []);
         $this->result = $evaluated === null ? null : ResultPayload::build($evaluated['block'], $evaluated['outcome'], $locale);
 
+        if ($isHtml && ! $isTest && ($existing = $this->recentSubmission($landing, $valid)) !== null) {
+            return $this->complete($existing, $valid);
+        }
+
         $consentAt = now()->toIso8601String();
         $version = (string) config('site.consent_version');
 
@@ -131,15 +138,89 @@ class StoreSubmission
             'result_key' => $isHtml ? ($valid['result_key'] ?? null) : ($evaluated['outcome']['key'] ?? null),
             'utm' => array_filter(Arr::only($valid, self::UTM_FIELDS), fn ($value) => filled($value)) ?: null,
             'is_test' => $isTest,
+            'plan_send_at' => ! $isTest && filled($valid['plan'] ?? null) ? $landing->planSendAt() : null,
         ])->save();
 
         // Tesztkitöltés (előnézet) nem küld levelet, és nem kerül a hírlevéllistára.
         if (! $isTest) {
             $this->sendMails->handle($submission);
 
-            if ($submission->hasMarketingConsent() && MailerLite::forBrand($landing->brand) !== null) {
-                SubscribeToNewsletter::dispatch($submission);
-            }
+            $this->subscribe($submission);
+        }
+
+        return $submission;
+    }
+
+    private function subscribe(LandingSubmission $submission): void
+    {
+        if ($submission->hasMarketingConsent() && MailerLite::forBrand($submission->landing?->brand) !== null) {
+            SubscribeToNewsletter::dispatch($submission);
+        }
+    }
+
+    /**
+     * Ugyanaz a vendég ugyanezekkel a válaszokkal az elmúlt egy napban: az oldal a terv
+     * megjelenése után is küldhet (utólagos visszahívás-kérés, átírt terv), ez nem új lead.
+     * Eltérő telefonszámnál új lead készül, a meglévő adatot nem írjuk felül.
+     *
+     * @param  array<string, mixed>  $valid
+     */
+    private function recentSubmission(Landing $landing, array $valid): ?LandingSubmission
+    {
+        $latest = LandingSubmission::query()
+            ->where('landing_id', $landing->getKey())
+            ->where('email_hash', LandingSubmission::emailHash($valid['email']))
+            ->where('is_test', false)
+            ->where('created_at', '>=', now()->subDay())
+            ->latest('id')
+            ->first();
+
+        // Laza összehasonlítás: a MySQL a JSON kulcsait átrendezi.
+        return $latest !== null
+            && ($latest->answers ?? []) == ($valid['answers'] ?? [])
+            && (blank($valid['phone'] ?? null) || blank($latest->phone) || $latest->phone === $valid['phone'])
+                ? $latest
+                : null;
+    }
+
+    /**
+     * A meglévő lead kiegészítése. Az értékesítés csak új visszahívás-kérésről kap levelet;
+     * a már elküldött tervet csak akkor küldjük újra, ha megváltozott (legfeljebb háromszor).
+     *
+     * @param  array<string, mixed>  $valid
+     */
+    private function complete(LandingSubmission $submission, array $valid): LandingSubmission
+    {
+        $newCallback = ($valid['callback'] ?? false) && ! $submission->callback_requested;
+        $details = array_filter(Arr::only($valid, ['party_size', 'arrival_date', 'message', 'result_summary', 'plan']), fn ($value) => filled($value));
+        $planChanged = isset($details['plan']) && $details['plan'] !== ($submission->details['plan'] ?? null);
+
+        $submission->forceFill([
+            'details' => [...($submission->details ?? []), ...$details] ?: null,
+            'phone' => $submission->phone ?: ($valid['phone'] ?? null),
+            'callback_requested' => $submission->callback_requested || $newCallback,
+        ]);
+
+        if ($planChanged && $submission->plan_sent_at !== null && $submission->plan_send_at === null && $submission->plan_sends < self::MAX_PLAN_SENDS) {
+            $submission->plan_send_at = now();
+        }
+
+        $newConsent = ($valid['consent_marketing'] ?? false) && ! $submission->hasMarketingConsent();
+        if ($newConsent) {
+            $submission->forceFill([
+                'consents' => [...$submission->consents, 'marketing' => ['at' => now()->toIso8601String(), 'version' => (string) config('site.consent_version')]],
+                'marketing_withdrawn_at' => null,
+                'newsletter_status' => null,
+            ]);
+        }
+
+        $submission->save();
+
+        if ($newCallback) {
+            $this->sendMails->notifySales($submission);
+        }
+        if ($newConsent) {
+            $this->subscribe($submission);
         }
 
         return $submission;

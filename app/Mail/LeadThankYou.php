@@ -46,6 +46,8 @@ class LeadThankYou extends Mailable implements ShouldQueue
     public function content(): Content
     {
         $text = $this->formText();
+        // Külön, időzített levélben érkező tervnél itt még nem áruljuk el.
+        $planFollows = $this->submission->plan_send_at !== null || $this->submission->plan_sent_at !== null;
 
         return new Content(
             view: 'mail.lead-thank-you',
@@ -56,8 +58,8 @@ class LeadThankYou extends Mailable implements ShouldQueue
                 'body' => $text['email_body'] ?? $text['success_body'] ?? __('Hamarosan jelentkezünk a megadott e-mail-címen.'),
                 // Saját HTML-es landingnél a válaszkulcsok nem olvashatók: ott az eredmény és a terv megy.
                 'answers' => $this->submission->landing?->isHtml() ? [] : $this->submission->readableAnswers(),
-                'resultSummary' => $this->submission->details['result_summary'] ?? null,
-                'plan' => (array) ($this->submission->details['plan'] ?? []),
+                'resultSummary' => $planFollows ? null : $this->submission->details['result_summary'] ?? null,
+                'plan' => $planFollows ? [] : (array) ($this->submission->details['plan'] ?? []),
                 'brand' => $this->brand(),
                 'unsubscribeUrl' => $this->submission->hasMarketingConsent() ? $this->submission->unsubscribeUrl() : null,
             ],

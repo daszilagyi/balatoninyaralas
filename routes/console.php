@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\Schedule;
 | és kilépünk, ha üres (max. 50 mp, átfedés nélkül).
 */
 
+// A percben esedékes programtervek (PDF) a sor feldolgozása előtt kerüljenek a sorba.
+Schedule::command('plan:send')->everyMinute()->withoutOverlapping();
+
 Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3')
     ->everyMinute()
     ->withoutOverlapping()

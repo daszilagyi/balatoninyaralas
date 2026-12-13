@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Leads\Pages;
 
 use App\Filament\Resources\Leads\Actions\NewsletterActions;
+use App\Filament\Resources\Leads\Actions\PlanActions;
 use App\Filament\Resources\Leads\LeadResource;
 use App\Filament\Resources\Leads\Tables\LeadsTable;
 use App\Models\LandingSubmission;
@@ -26,6 +27,7 @@ class ViewLead extends ViewRecord
         return [
             LeadsTable::statusAction(),
             NewsletterActions::single(),
+            ...PlanActions::all(),
             DeleteAction::make(),
         ];
     }
