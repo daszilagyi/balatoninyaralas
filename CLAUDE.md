@@ -147,7 +147,7 @@ php artisan test                   # Pest tesztek – minden változtatás után
   - **program** (a nyaralástervező és a programajánló alapja): név, helyszín, távolság a kempingtől (km), idősávok (délelőtt/délután/este), címkék (kisgyerek, iskolás, kamasz, pár, nagycsalád, baráti társaság; pihenés, gyerekprogram, aktív, kultúra, gasztro, kényelem), fedett-e (esős napra), kutyával látogatható-e, szezon (egész évben / medenceszezon / főszezon / dátumsáv), leírás, ismételhető-e, forrás és **utolsó ellenőrzés dátuma** (nyitvatartás, menetrend évente változik).
   Később: partnerszállás, csomag, szolgáltatás. A tételek promptból tölthetők és frissíthetők (`katalogus_mentes`); Claude által gyűjtött programadat **ellenőrizetlen** jelölést kap, amíg a tulajdonos jóvá nem hagyja.
 - Megőrzés: a lead 12 hónap után automatikusan törlődik (naponta, ütemezve); a marketing-hozzájárulás visszavonható (leiratkozó link minden levélben). Export (CSV) csak adminisztrátornak.
-- **MCP-n keresztül személyes adat nem jön ki**: Claude csak összesítést lát (kitöltések száma, konverzió, szegmensek, válaszeloszlás), egyes leadet nem.
+- **MCP-n keresztül alapból személyes adat nem jön ki**: Claude csak összesítést lát (kitöltések száma, konverzió, szegmensek, válaszeloszlás), egyes leadet nem. **Kivétel (döntés: 2026-12-15): `leadek_lista`** – egy landing kitöltői névvel, e-maillel, telefonnal és olvasható válaszokkal (a főnök bemásolja a landing címét → Claude Excelt és elemzést, grafikont készít). Csak adminisztrátornak, külön joggal (`users.mcp_can_read_leads`, bekapcsolás: `php artisan user:mcp-leads <email>`); minden lekérés naplózva, a lekért leadek számával (`mcp_logs`). Az adat a claude.ai-ba kerül: az Anthropic adatfeldolgozóként szerepeljen az adatkezelési tájékoztatóban.
 
 ### Statikus HTML
 
@@ -200,7 +200,8 @@ Eszközök (magyar nevek, a Pelso Landing connector mintájára):
 | `verziok_lista`, `visszaallitas` | Egy tartalom korábbi változatai emberi leírással („tegnap 14:20, Claude: kvízkérdés átírva”); bármelyik visszatölthető a munkapéldányba |
 | `archivalas` | Landing levétele az oldalról (visszahozható) – törlés nincs |
 | `publikalas` | Csak ha a felhasználónál `mcp_can_publish = true`; a válaszban az élő link |
-| `kampany_osszesito` | Landingenként: megtekintés (ha van mérés), kitöltés, konverzió, szegmens- és válaszeloszlás, státuszok – **személyes adat nélkül** |
+| `kampany_osszesito` | Landingenként: megtekintés (ha van mérés), kitöltés, konverzió, szegmens- és válaszeloszlás, státuszok – **személyes adat nélkül** (a landing a bemásolt címével is megadható) |
+| `leadek_lista` | Egy landing kitöltői (név, e-mail, telefon, válaszok, állapot, forrás) táblázathoz és elemzéshez – **csak adminisztrátornak, külön joggal** (`mcp_can_read_leads`) |
 | `fejlesztesi_keres` | Amit a meglévő blokkok nem tudnak: az igény rögzítése a fejlesztőnek (e-mail + admin-lista), a felhasználó visszajelzést kap a státuszáról |
 
 Szabályok: minden hívás naplózva (`mcp_logs`: felhasználó, eszköz, paraméterek összefoglalója, eredmény, idő); MCP-n keresztül nincs törlés, csak archiválás; minden módosítás verzióként visszavonható.

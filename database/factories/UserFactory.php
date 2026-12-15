@@ -33,6 +33,7 @@ class UserFactory extends Factory
             'remember_token' => Str::random(10),
             'role' => UserRole::Editor,
             'mcp_can_publish' => false,
+            'mcp_can_read_leads' => false,
         ];
     }
 
