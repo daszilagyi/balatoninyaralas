@@ -18,6 +18,7 @@ use Laravel\Passport\HasApiTokens;
 /**
  * @property UserRole $role
  * @property bool $mcp_can_publish
+ * @property bool $mcp_can_read_leads
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -29,6 +30,7 @@ class User extends Authenticatable implements FilamentUser, OAuthenticatable
     protected $attributes = [
         'role' => 'editor',
         'mcp_can_publish' => false,
+        'mcp_can_read_leads' => false,
     ];
 
     /**
@@ -43,6 +45,7 @@ class User extends Authenticatable implements FilamentUser, OAuthenticatable
             'password' => 'hashed',
             'role' => UserRole::class,
             'mcp_can_publish' => 'boolean',
+            'mcp_can_read_leads' => 'boolean',
         ];
     }
 
@@ -57,5 +60,11 @@ class User extends Authenticatable implements FilamentUser, OAuthenticatable
     public function isAdmin(): bool
     {
         return $this->role === UserRole::Admin;
+    }
+
+    /** A Claude-ja (MCP) lekérheti-e a leadek személyes adatait: csak adminisztrátor, külön joggal. */
+    public function canReadLeadsViaMcp(): bool
+    {
+        return $this->isAdmin() && $this->mcp_can_read_leads;
     }
 }

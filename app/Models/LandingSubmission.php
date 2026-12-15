@@ -199,15 +199,15 @@ class LandingSubmission extends Model
 
     /**
      * A válaszok olvasható alakban (kérdés => válaszok), a landing élő kvíze szerint
-     * a kitöltés nyelvén; ismeretlen kulcsnál maga a kulcs látszik.
+     * a kitöltés nyelvén (vagy a megadott nyelven); ismeretlen kulcsnál maga a kulcs látszik.
      *
      * @return array<string, string>
      */
-    public function readableAnswers(): array
+    public function readableAnswers(?string $locale = null): array
     {
         $quiz = collect($this->landing?->blocks ?? [])->firstWhere('type', 'quiz');
         $steps = QuizBlock::steps($quiz['data'] ?? []);
-        $texts = $quiz['text'][$this->locale] ?? $quiz['text']['hu'] ?? [];
+        $texts = $quiz['text'][$locale ?? $this->locale] ?? $quiz['text']['hu'] ?? [];
 
         $readable = [];
         foreach ($this->answers ?? [] as $key => $values) {
